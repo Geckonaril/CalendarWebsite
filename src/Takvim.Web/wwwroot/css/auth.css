@@ -3,18 +3,18 @@
 
 .auth-layout {
     width: 100%;
-    max-width: 1120px;
+    max-width: 1080px;
     min-height: 600px;
-    margin: 25px auto;
+    margin: 12px auto;
 
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 
-    background: #fff;
-    border: 1px solid #e7ebf3;
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 22px;
     overflow: hidden;
-    box-shadow: 0 14px 48px rgba(30, 50, 90, 0.055);
+    box-shadow: var(--shadow-1);
 }
 
 /* Sol form paneli */
@@ -31,43 +31,22 @@
     max-width: 390px;
 }
 
-.auth-brand {
-    font-size: 23px;
-    font-weight: 750;
-    letter-spacing: -0.7px;
-    color: #18243a;
-    margin-bottom: 38px;
-}
-
-.auth-brand span {
-    color: #3563e9;
-}
-
 .auth-heading {
     margin-bottom: 30px;
 }
 
-.auth-eyebrow {
-    display: block;
-    color: #3563e9;
-    font-size: 10px;
-    font-weight: 750;
-    letter-spacing: 1.5px;
-    margin-bottom: 12px;
-}
-
 .auth-heading h1 {
-    font-size: 31px;
+    font-size: 30px;
     font-weight: 750;
     letter-spacing: -0.8px;
-    margin-bottom: 12px;
-    color: #18243a;
+    margin-bottom: 10px;
+    color: var(--ink);
 }
 
 .auth-heading p {
-    color: #8390a5;
-    font-size: 14px;
-    line-height: 1.7;
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.6;
     margin: 0;
 }
 
@@ -78,79 +57,74 @@
 }
 
 .auth-field .form-label {
-    color: #34435c;
+    color: var(--ink-2);
     font-size: 13px;
-    font-weight: 650;
-    margin-bottom: 9px;
+    font-weight: 600;
+    margin-bottom: 7px;
 }
 
 .auth-field .form-control {
-    width: 100%;
-    min-height: 47px;
-    padding: 12px 14px;
-
-    background: #fcfdff;
-    border: 1px solid #dfe5ef;
+    min-height: 46px;
+    padding: 11px 14px;
     border-radius: 10px;
-
-    color: #25354d;
-    font-size: 14px;
-    transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.auth-field .form-control::placeholder {
-    color: #a6b0c0;
+.auth-field .field-validation-error,
+.validation-summary-errors {
+    display: block;
+    margin-top: 6px;
+    color: var(--danger);
+    font-size: 12.5px;
+    font-weight: 500;
 }
 
-.auth-field .form-control:focus {
-    border-color: #3563e9;
-    box-shadow: 0 0 0 3px rgba(53, 99, 233, 0.1);
-    outline: none;
+.validation-summary-errors {
+    margin: 0 0 18px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--danger-soft);
+}
+
+.validation-summary-errors ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.auth-success {
+    margin-bottom: 20px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: var(--success-soft);
+    color: var(--success);
+    font-size: 13.5px;
+    font-weight: 550;
 }
 
 .password-hint {
-    color: #8e9aad;
-    font-size: 11px;
-    line-height: 1.6;
-    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 7px;
 }
 
 .auth-submit {
     width: 100%;
-    border: none;
-    border-radius: 10px;
-
-    padding: 14px;
-    margin-top: 8px;
-
-    background: #3563e9;
-    color: #fff;
-
-    font-size: 14px;
-    font-weight: 700;
-    transition: background 0.15s;
-}
-
-.auth-submit:hover {
-    background: #244fc7;
-}
-
-.auth-submit:focus-visible {
-    outline: 3px solid #9db4ff;
-    outline-offset: 2px;
+    min-height: 46px;
+    margin-top: 6px;
 }
 
 .auth-switch {
     margin: 26px 0 0;
     text-align: center;
 
-    color: #8895a8;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: 13.5px;
 }
 
 .auth-switch a {
-    color: #3563e9;
-    font-weight: 700;
+    color: var(--brand-ink);
+    font-weight: 650;
     margin-left: 4px;
 }
 
@@ -168,25 +142,12 @@
 
     padding: 60px 48px;
     color: #fff;
-    background: linear-gradient(
-        145deg,
-        #3563e9 0%,
-        #2448b7 100%
-    );
+    background: #2B55D3;
 }
 
 .auth-promo-content {
     max-width: 400px;
     width: 100%;
-}
-
-.promo-eyebrow {
-    display: block;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    opacity: 0.7;
-    margin-bottom: 24px;
 }
 
 .auth-promo h2 {
@@ -266,7 +227,7 @@
 .promo-preview-row small {
     display: block;
     color: rgba(255, 255, 255, 0.65);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .promo-feature {
@@ -307,10 +268,6 @@
 
     .auth-form-panel {
         padding: 30px 22px;
-    }
-
-    .auth-brand {
-        margin-bottom: 30px;
     }
 
     .auth-heading h1 {

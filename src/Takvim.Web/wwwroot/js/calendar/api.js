@@ -1,0 +1,98 @@
+// API istemcisi. İstekler Takvim.Web'deki ApiProxyController üzerinden
+// Takvim.Api'ye gider; adresler Swagger'da görünenlerle aynıdır.
+
+const FALLBACK_ERROR = "İşlem tamamlanamadı. Biraz sonra tekrar dene.";
+
+class ApiError extends Error {
+    constructor(message, fields = {}) {
+        super(message);
+        this.fields = fields; // { alanAdı: "mesaj" }
+    }
+}
+
+async function request(method, path, { query, body, keepalive } = {}) {
+    const url = new URL(`/api/${path}`, location.origin);
+
+    for (const [key, value] of Object.entries(query ?? {})) {
+        if (value != null) {
+            url.searchParams.set(key, value instanceof Date ? value.toISOString() : value);
+        }
+    }
+
+    const headers = { Accept: "application/json" };
+
+    if (method !== "GET") {
+        headers.RequestVerificationToken =
+            document.querySelector('input[name="__RequestVerificationToken"]').value;
+    }
+
+    if (body) headers["Content-Type"] = "application/json";
+
+    let response;
+
+    try {
+        response = await fetch(url, {
+            method, headers, keepalive,
+            body: body && JSON.stringify(body)
+        });
+    } catch {
+        throw new ApiError("Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.");
+    }
+
+    if (response.status === 401) {
+        // Oturum bitti: girişten sonra aynı görünüme dönülür
+        const returnUrl = encodeURIComponent(location.pathname + location.search);
+        location.href = `/Account/Login?ReturnUrl=${returnUrl}`;
+        return new Promise(() => { });
+    }
+
+    if (response.status === 204) return null;
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) throw toError(response.status, data);
+
+    return data;
+}
+
+function toError(status, data) {
+    if (status >= 500 && status !== 503) return new ApiError(FALLBACK_ERROR);
+
+    // ValidationProblemDetails: { errors: { "Title": ["..."] } }
+    const fields = Object.fromEntries(
+        Object.entries(data?.errors ?? {}).map(([name, messages]) =>
+            [name.charAt(0).toLowerCase() + name.slice(1), messages[0]]));
+
+    return new ApiError(
+        Object.values(fields)[0] ?? data?.title ?? FALLBACK_ERROR, fields);
+}
+
+// Tekrarlanan etkinliklerde değişikliğin kapsamı ve ilgili tekrar
+const occurrenceQuery = (ev, scope) =>
+    scope ? { scope, occurrence: ev.occurrenceStartUtc } : undefined;
+
+export const api = {
+    events: {
+        list: (from, to) => request("GET", "events", { query: { from, to } }),
+        create: (body) => request("POST", "events", { body }),
+        update: (ev, body, scope) =>
+            request("PUT", `events/${ev.id}`, { body, query: occurrenceQuery(ev, scope) }),
+        remove: (ev, scope, keepalive) =>
+            request("DELETE", `events/${ev.id}`, { query: occurrenceQuery(ev, scope), keepalive })
+    },
+    calendars: {
+        list: () => request("GET", "calendars"),
+        create: (body) => request("POST", "calendars", { body }),
+        update: (id, body) => request("PUT", `calendars/${id}`, { body }),
+        remove: (id, moveTo) => request("DELETE", `calendars/${id}`, { query: { moveTo } })
+    },
+    categories: {
+        list: () => request("GET", "categories"),
+        create: (body) => request("POST", "categories", { body }),
+        update: (id, body) => request("PUT", `categories/${id}`, { body }),
+        remove: (id) => request("DELETE", `categories/${id}`)
+    },
+    holidays: {
+        list: (from, to) => request("GET", "holidays", { query: { from, to } })
+    }
+};

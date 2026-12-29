@@ -1,65 +1,174 @@
+/* Takvim+ — Tasarım sistemi
+   Renkler, temel öğeler ve bütün sayfalarda ortak bileşenler.
+   Sayfalara özel stiller calendar.css ve auth.css dosyalarındadır. */
 
-/* Takvim+ Genel Tasarım */
+/* ---------- Renk ve ölçü değişkenleri ---------- */
 
 :root {
+    --canvas: #F3F5FA;
+    --surface: #FFFFFF;
+    --surface-2: #F7F9FC;
+    --hover: #EDF1F8;
+    --line: #E3E8F1;
+    --line-strong: #CDD5E2;
+
+    --ink: #172033;
+    --ink-2: #44516A;
+    --muted: #5E6B82;
+
     --brand: #3563E9;
     --brand-hover: #244FC7;
-    --ink: #18243A;
-    --muted: #748199;
-    --line: #E7EBF3;
-    --surface: #FFFFFF;
-    --canvas: #F6F8FC;
+    --brand-ink: #2A52CC;
+    --brand-soft: #E8EEFF;
+    --on-brand: #FFFFFF;
+
+    --danger: #C43434;
+    --danger-hover: #A62828;
+    --danger-soft: #FDEDED;
+    --success: #1C7440;
+    --success-soft: #E7F6ED;
+    --holiday: #B8325A;
+    --now: #E0393E;
+
+    --shadow-1: 0 1px 2px rgba(23, 32, 51, 0.07);
+    --shadow-2: 0 2px 6px rgba(23, 32, 51, 0.07), 0 14px 38px rgba(23, 32, 51, 0.16);
+    --shadow-3: 0 28px 80px rgba(23, 32, 51, 0.3);
+    --ring: 0 0 0 3px rgba(53, 99, 233, 0.3);
+
+    --radius-s: 8px;
+    --radius: 11px;
+    --radius-l: 18px;
+
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+        Roboto, "Helvetica Neue", sans-serif;
+
+    color-scheme: light;
 }
 
-html {
-    font-size: 16px;
-    min-height: 100%;
+[data-bs-theme="dark"] {
+    --canvas: #0E131D;
+    --surface: #151B27;
+    --surface-2: #1A2130;
+    --hover: #222B3C;
+    --line: #262F41;
+    --line-strong: #3A465C;
+
+    --ink: #E7ECF5;
+    --ink-2: #BCC6D8;
+    --muted: #94A1B8;
+
+    --brand: #8AA5FF;
+    --brand-hover: #A3B8FF;
+    --brand-ink: #A9BCFF;
+    --brand-soft: #202C50;
+    --on-brand: #0B1230;
+
+    --danger: #FF9B9B;
+    --danger-hover: #FFB4B4;
+    --danger-soft: #3A2027;
+    --success: #7FD8A2;
+    --success-soft: #17322A;
+    --holiday: #FF8FB0;
+    --now: #FF6B6B;
+
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.35), 0 16px 42px rgba(0, 0, 0, 0.5);
+    --shadow-3: 0 28px 80px rgba(0, 0, 0, 0.65);
+    --ring: 0 0 0 3px rgba(138, 165, 255, 0.35);
+
+    color-scheme: dark;
 }
+
+/* Bootstrap bileşenleri de aynı renkleri kullanır */
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+    --bs-body-bg: var(--canvas);
+    --bs-body-color: var(--ink);
+    --bs-body-font-family: var(--font);
+    --bs-border-color: var(--line);
+    --bs-secondary-color: var(--muted);
+    --bs-link-color: var(--brand-ink);
+    --bs-link-hover-color: var(--brand-hover);
+}
+
+/* ---------- Temel öğeler ---------- */
 
 * {
     box-sizing: border-box;
+    scrollbar-color: var(--line-strong) transparent;
 }
 
 body.app-body {
-    margin: 0;
-    min-height: 100vh;
     display: flex;
     flex-direction: column;
+    min-height: 100vh;
+    margin: 0;
     background: var(--canvas);
     color: var(--ink);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--font);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
 }
 
 a {
     text-decoration: none;
 }
 
-/* Üst menü */
+button {
+    font: inherit;
+    color: inherit;
+}
+
+/* Bootstrap'in display kuralları hidden özniteliğini ezmesin */
+[hidden] {
+    display: none !important;
+}
+
+:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Üst çubuk ---------- */
 
 .topbar {
     position: sticky;
     top: 0;
-    z-index: 10;
+    z-index: 20;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
 }
 
 .topbar-inner {
-    max-width: 1500px;
-    min-height: 72px;
-    padding: 12px 32px;
-    margin: auto;
-
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+    gap: 10px;
+    max-width: 1180px;
+    min-height: 64px;
+    margin: 0 auto;
+    padding: 0 24px;
 }
 
 .brand {
-    font-size: 26px;
+    color: var(--ink);
+    font-size: 22px;
     font-weight: 750;
-    letter-spacing: -1px;
+    letter-spacing: -0.8px;
+}
+
+.brand:hover {
     color: var(--ink);
 }
 
@@ -67,185 +176,604 @@ a {
     color: var(--brand);
 }
 
-.brand:hover {
-    color: var(--ink);
-}
-
 .topbar-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    margin-left: auto;
 }
 
-.topbar-actions form {
-    margin: 0;
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+    font-size: 13px;
+    font-weight: 700;
 }
 
-.user-name {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink);
+.avatar:hover {
+    box-shadow: 0 0 0 4px var(--hover);
+}
+
+.app-content {
+    flex: 1;
+    width: 100%;
+    max-width: 1180px;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 34px 24px 48px;
+}
+
+.app-footer {
+    padding: 16px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+/* ---------- Düğmeler ---------- */
+
+.btn {
+    --bs-btn-font-size: 13.5px;
+    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: var(--radius);
+    --bs-btn-padding-y: 8px;
+    --bs-btn-padding-x: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.btn:focus-visible {
+    box-shadow: var(--ring);
 }
 
 .btn-primary {
-    background: var(--brand);
-    border-color: var(--brand);
+    --bs-btn-color: var(--on-brand);
+    --bs-btn-bg: var(--brand);
+    --bs-btn-border-color: var(--brand);
+    --bs-btn-hover-color: var(--on-brand);
+    --bs-btn-hover-bg: var(--brand-hover);
+    --bs-btn-hover-border-color: var(--brand-hover);
+    --bs-btn-active-color: var(--on-brand);
+    --bs-btn-active-bg: var(--brand-hover);
+    --bs-btn-active-border-color: var(--brand-hover);
+    --bs-btn-disabled-color: var(--on-brand);
+    --bs-btn-disabled-bg: var(--brand);
+    --bs-btn-disabled-border-color: var(--brand);
 }
 
-.btn-primary:hover {
-    background: var(--brand-hover);
-    border-color: var(--brand-hover);
+.btn-outline {
+    --bs-btn-color: var(--ink);
+    --bs-btn-bg: var(--surface);
+    --bs-btn-border-color: var(--line-strong);
+    --bs-btn-hover-color: var(--ink);
+    --bs-btn-hover-bg: var(--hover);
+    --bs-btn-hover-border-color: var(--line-strong);
+    --bs-btn-active-color: var(--ink);
+    --bs-btn-active-bg: var(--hover);
+    --bs-btn-active-border-color: var(--line-strong);
 }
 
-/* Ana sayfa yerleşimi */
+.btn-ghost {
+    --bs-btn-color: var(--ink-2);
+    --bs-btn-hover-color: var(--ink);
+    --bs-btn-hover-bg: var(--hover);
+    --bs-btn-active-color: var(--ink);
+    --bs-btn-active-bg: var(--hover);
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-border-color: transparent;
+}
 
-.app-shell {
-    flex: 1;
-    width: 100%;
-    max-width: 1500px;
-    margin: 0 auto;
+.btn-danger {
+    --bs-btn-color: var(--surface);
+    --bs-btn-bg: var(--danger);
+    --bs-btn-border-color: var(--danger);
+    --bs-btn-hover-color: var(--surface);
+    --bs-btn-hover-bg: var(--danger-hover);
+    --bs-btn-hover-border-color: var(--danger-hover);
+    --bs-btn-active-color: var(--surface);
+    --bs-btn-active-bg: var(--danger-hover);
+    --bs-btn-active-border-color: var(--danger-hover);
+}
 
+.btn-danger-soft {
+    --bs-btn-color: var(--danger);
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--danger);
+    --bs-btn-hover-bg: var(--danger-soft);
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: var(--danger);
+    --bs-btn-active-bg: var(--danger-soft);
+    --bs-btn-active-border-color: transparent;
+}
+
+.icon-btn {
     display: grid;
-    grid-template-columns: 230px minmax(0, 1fr);
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-2);
 }
 
-/* Sol kenar menüsü */
+.icon-btn:hover,
+.icon-btn[aria-haspopup][aria-expanded="true"] {
+    background: var(--hover);
+    color: var(--ink);
+}
 
-.sidebar {
-    padding: 34px 20px;
+.icon-btn-sm {
+    width: 28px;
+    height: 28px;
+}
+
+.icon-btn-sm .icon {
+    width: 17px;
+    height: 17px;
+}
+
+/* Yan yana seçenekler (görünüm seçici, tema...) */
+
+.segmented {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: var(--radius);
+    background: var(--hover);
+}
+
+.segmented button,
+.segmented-radio span {
+    display: block;
+    padding: 6px 13px;
+    border: none;
+    border-radius: var(--radius-s);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.segmented button:hover,
+.segmented-radio label:hover span {
+    color: var(--ink);
+}
+
+.segmented button[aria-pressed="true"],
+.segmented-radio input:checked + span {
     background: var(--surface);
-    border-right: 1px solid var(--line);
+    color: var(--brand-ink);
+    box-shadow: var(--shadow-1);
 }
 
-.sidebar-title,
-.sidebar-section {
-    color: #95A1B2;
-    font-size: 11px;
-    font-weight: 750;
-    letter-spacing: 1px;
-    padding: 0 12px;
+[data-bs-theme="dark"] .segmented button[aria-pressed="true"],
+[data-bs-theme="dark"] .segmented-radio input:checked + span {
+    background: var(--brand-soft);
 }
 
-.sidebar-section {
-    margin-top: 36px;
+.segmented-radio input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
 }
 
-.sidebar-link {
+.segmented-radio input:focus-visible + span {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+}
+
+/* ---------- Form alanları ---------- */
+
+.form-control,
+.form-select {
+    border-color: var(--line-strong);
+    border-radius: var(--radius-s);
+    background-color: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+}
+
+.form-control::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--brand);
+    background-color: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--ring);
+}
+
+.form-control[aria-invalid="true"] {
+    border-color: var(--danger);
+}
+
+.field {
+    display: block;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.field small,
+.switch small,
+.radio-list small {
+    display: block;
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.field > span small {
+    display: inline;
+}
+
+.field .form-control,
+.field .swatches {
+    margin-top: 6px;
+}
+
+.field-error,
+.form-error {
+    margin: 0;
+    color: var(--danger);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.form-error {
+    padding: 10px 12px;
+    border-radius: var(--radius-s);
+    background: var(--danger-soft);
+}
+
+.switch {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--ink);
+    font-size: 13.5px;
+    cursor: pointer;
+}
+
+.switch input {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 34px;
+    height: 20px;
+    margin: 0;
+    border-radius: 20px;
+    background: var(--line-strong);
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.switch input::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--surface);
+    transition: transform 0.15s;
+}
+
+.switch input:checked {
+    background: var(--brand);
+}
+
+.switch input:checked::after {
+    transform: translateX(14px);
+}
+
+.radio-list {
+    display: grid;
+    gap: 4px;
+}
+
+.radio-list label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: var(--radius-s);
+    cursor: pointer;
+}
+
+.radio-list label:hover {
+    background: var(--hover);
+}
+
+.radio-list label > span {
+    flex: 1;
+}
+
+.radio-list input[type="radio"] {
+    flex-shrink: 0;
+    width: 17px;
+    height: 17px;
+    margin: 1px 0 0;
+    accent-color: var(--brand);
+}
+
+.radio-list .form-select {
+    margin-top: 8px;
+}
+
+/* ---------- Menüler ---------- */
+
+.menu {
+    min-width: 200px;
+    max-width: 300px;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-2);
+}
+
+.menu hr {
+    margin: 6px 4px;
+    border: none;
+    border-top: 1px solid var(--line);
+    opacity: 1;
+}
+
+.menu form {
+    margin: 0;
+}
+
+.menu-item {
     display: flex;
     align-items: center;
-    margin-top: 18px;
-    padding: 12px;
+    gap: 11px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: var(--radius-s);
+    background: transparent;
+    color: var(--ink);
+    font-size: 13.5px;
+    text-align: left;
+}
 
-    border-radius: 11px;
-    color: #4C5D74;
-    font-size: 14px;
+.menu-item:hover,
+.menu-item:focus-visible {
+    background: var(--hover);
+}
+
+.menu-item .icon {
+    width: 18px;
+    height: 18px;
+    color: var(--muted);
+}
+
+.menu-item.is-danger,
+.menu-item.is-danger .icon {
+    color: var(--danger);
+}
+
+.menu-item.is-danger:hover {
+    background: var(--danger-soft);
+}
+
+.user-menu {
+    position: fixed;
+    inset: 58px 18px auto auto;
+    width: 252px;
+}
+
+.user-menu-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 10px 12px;
+    overflow-wrap: anywhere;
+}
+
+.user-menu-head > span {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.user-menu-head .role-badge {
+    margin-top: 8px;
+    padding: 2px 9px;
+    border-radius: 20px;
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+    font-size: 11.5px;
     font-weight: 650;
 }
 
-.sidebar-link.active {
-    background: #EDF2FF;
-    color: var(--brand);
-}
+/* ---------- Pencereler ---------- */
 
-.sidebar-link:hover {
-    color: var(--brand);
-    background: #F3F6FF;
-}
-
-.sidebar-note {
-    padding: 12px;
-    color: #8896A9;
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-/* Ana içerik */
-
-.app-content {
-    min-width: 0;
-    padding: 34px 34px 55px;
-}
-
-/* Giriş ve kayıt sayfalarında sol menü yok */
-
-.auth-shell {
-    display: block;
-}
-
-.auth-shell .app-content {
-    padding: 30px 34px 55px;
-}
-
-/* Alt bilgi */
-
-.app-footer {
-    text-align: center;
-    padding: 15px;
+.dialog {
+    width: min(600px, calc(100vw - 32px));
+    max-height: calc(100dvh - 48px);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
     background: var(--surface);
-    color: #8B97AB;
-    font-size: 12px;
+    color: var(--ink);
+    box-shadow: var(--shadow-3);
+}
+
+.dialog-sm {
+    width: min(440px, calc(100vw - 32px));
+}
+
+.dialog::backdrop {
+    background: rgba(12, 18, 32, 0.45);
+}
+
+.dialog[open] {
+    animation: dialog-in 0.16s ease-out;
+}
+
+.dialog > form {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 50px);
+}
+
+.dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 16px 10px 24px;
+}
+
+.dialog-head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+}
+
+.dialog-body {
+    display: grid;
+    gap: 14px;
+    padding: 6px 24px 18px;
+    overflow-y: auto;
+}
+
+.dialog-body > p:not(.field-error, .form-error) {
+    margin: 0;
+    color: var(--ink-2);
+    line-height: 1.55;
+}
+
+.dialog-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 24px 18px;
     border-top: 1px solid var(--line);
 }
 
-/* Tablet ve mobil */
+.dialog-foot [data-delete] {
+    margin-right: auto;
+}
 
-@media (max-width: 900px) {
-    .app-shell {
-        grid-template-columns: 1fr;
-    }
-
-    .sidebar {
-        padding: 12px 18px;
-        border-right: none;
-        border-bottom: 1px solid var(--line);
-    }
-
-    .sidebar-title,
-    .sidebar-section,
-    .sidebar-note {
-        display: none;
-    }
-
-    .sidebar {
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-    }
-
-    .sidebar-link {
-        margin: 0;
-        white-space: nowrap;
-    }
-
-    .app-content {
-        padding: 24px 18px 45px;
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
     }
 }
 
-@media (max-width: 560px) {
+/* ---------- Bildirimler ---------- */
+
+.toasts {
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 50;
+}
+
+.toast-msg {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: min(440px, calc(100vw - 32px));
+    padding: 8px 8px 8px 16px;
+    border-radius: var(--radius);
+    background: #1C2536;
+    color: #F2F5FA;
+    font-size: 13.5px;
+    box-shadow: var(--shadow-2);
+    animation: dialog-in 0.16s ease-out;
+}
+
+[data-bs-theme="dark"] .toast-msg {
+    background: #E7ECF5;
+    color: #172033;
+}
+
+.toast-msg > span {
+    padding: 5px 0;
+}
+
+.toast-msg button {
+    padding: 5px 11px;
+    border: none;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.13);
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.toast-msg button:hover {
+    background: rgba(255, 255, 255, 0.24);
+}
+
+[data-bs-theme="dark"] .toast-msg button {
+    background: rgba(23, 32, 51, 0.1);
+}
+
+.toast-msg.is-error {
+    background: #8E2323;
+    color: #FFFFFF;
+}
+
+/* ---------- Dar ekranlar ---------- */
+
+@media (max-width: 640px) {
     .topbar-inner {
-        padding: 12px 16px;
-        min-height: 64px;
+        padding: 0 14px;
+        min-height: 58px;
     }
 
-    .brand {
-        font-size: 23px;
+    .app-content {
+        padding: 18px 14px 32px;
     }
 
-    .topbar-actions {
-        gap: 5px;
+    .dialog-head {
+        padding: 14px 12px 8px 18px;
     }
 
-    .topbar-actions .btn {
-        font-size: 12px;
-        padding: 6px 9px;
+    .dialog-body {
+        padding: 6px 18px 14px;
     }
 
-    .user-name {
-        display: none;
+    .dialog-foot {
+        padding: 12px 18px 14px;
     }
 
-    .auth-shell .app-content {
-        padding: 16px 12px 30px;
+    .toasts {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

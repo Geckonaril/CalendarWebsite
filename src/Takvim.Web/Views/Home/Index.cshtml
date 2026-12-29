@@ -1,160 +1,120 @@
-﻿
 @{
-    ViewData["Title"] = "Takvimim";
+    ViewData["Title"] = "Takvim";
+    ViewData["App"] = true;
 }
 
 @section Styles {
     <link rel="stylesheet"
           href="~/css/calendar.css"
           asp-append-version="true" />
-    <link rel="stylesheet"
-          href="~/css/events.css"
-          asp-append-version="true" />
 }
 
-<div class="calendar-page">
+@section TopbarStart {
+    <button type="button"
+            class="icon-btn"
+            id="sidebarToggle"
+            aria-label="Kenar menüsünü aç veya kapat"
+            aria-controls="sidebar">
+        <svg class="icon"><use href="#i-menu" /></svg>
+    </button>
+}
 
-    <!-- Sayfa başlığı -->
-    <div class="calendar-page-header">
-        <div>
-            <span class="page-eyebrow">ÇALIŞMA ALANIM</span>
-            <h1>Takvimim</h1>
-            <p>Günlerini planla, zamanını kolayca yönet.</p>
+@section Toolbar {
+    <div class="toolbar">
+        <button type="button" class="btn btn-outline today-btn" data-command="today" title="Bugün (T)">
+            <svg class="icon"><use href="#i-today" /></svg>
+            <span>Bugün</span>
+        </button>
+
+        <div class="toolbar-nav">
+            <button type="button" class="icon-btn" data-command="prev" aria-label="Önceki" title="Önceki (K)">
+                <svg class="icon"><use href="#i-left" /></svg>
+            </button>
+            <button type="button" class="icon-btn" data-command="next" aria-label="Sonraki" title="Sonraki (J)">
+                <svg class="icon"><use href="#i-right" /></svg>
+            </button>
         </div>
 
-        <button class="btn btn-primary add-event-btn"
-                id="addEventBtn"
-                type="button">
-            + Yeni Etkinlik
+        <h1 class="range-title">
+            <button type="button" id="rangeTitle" aria-haspopup="dialog" title="Tarihe git (G)">
+                <span id="rangeTitleText" aria-live="polite"></span>
+                <svg class="icon"><use href="#i-down" /></svg>
+            </button>
+        </h1>
+
+        <div class="segmented" id="viewSwitch" role="group" aria-label="Görünüm">
+            <button type="button" data-view="day" title="Gün (D)">Gün</button>
+            <button type="button" data-view="week" title="Hafta (W)">Hafta</button>
+            <button type="button" data-view="month" title="Ay (M)">Ay</button>
+            <button type="button" data-view="year" title="Yıl (Y)">Yıl</button>
+            <button type="button" data-view="agenda" title="Ajanda (A)">Ajanda</button>
+        </div>
+
+        <button type="button" class="btn btn-outline view-menu-btn" id="viewMenuBtn" aria-haspopup="menu">
+            <span></span>
+            <svg class="icon"><use href="#i-down" /></svg>
         </button>
     </div>
+}
 
-    <div class="calendar-layout">
+<div class="shell" id="shell">
 
-        <!-- Ana takvim -->
-        <section class="calendar-card">
+    <aside class="sidebar" id="sidebar" aria-label="Takvimler ve kategoriler">
 
-            <div class="calendar-toolbar">
-                <div>
-                    <span class="toolbar-label">AYLIK GÖRÜNÜM</span>
-                    <h2 id="monthTitle"></h2>
-                </div>
+        <button type="button" class="btn btn-primary create-btn" data-command="create" title="Yeni etkinlik (C)">
+            <svg class="icon"><use href="#i-plus" /></svg>
+            Yeni etkinlik
+        </button>
 
-                <div class="calendar-actions">
-                    <button id="todayBtn"
-                            type="button"
-                            class="calendar-action-btn today-action">
-                        Bugün
-                    </button>
+        <div id="sidebarMiniCalendar"></div>
 
-                    <button id="prevMonth"
-                            type="button"
-                            class="calendar-action-btn arrow-action"
-                            aria-label="Önceki ay">
-                        &#8249;
-                    </button>
-
-                    <button id="nextMonth"
-                            type="button"
-                            class="calendar-action-btn arrow-action"
-                            aria-label="Sonraki ay">
-                        &#8250;
-                    </button>
-                </div>
-            </div>
-
-            <div class="calendar-weekdays"
-                 aria-hidden="true">
-                <div>Pzt</div>
-                <div>Sal</div>
-                <div>Çar</div>
-                <div>Per</div>
-                <div>Cum</div>
-                <div>Cmt</div>
-                <div>Paz</div>
-            </div>
-
-            <div id="calendarGrid"
-                 class="calendar-grid"
-                 aria-label="Aylık takvim">
-            </div>
-
-            <div class="calendar-legend">
-                <span class="legend-dot"></span>
-                Mavi çerçeve bugünü gösterir.
-                Bir gün seçmek için üzerine tıkla,
-                etkinliği düzenlemek için etkinliğe tıkla.
-            </div>
+        <section class="side-section" aria-labelledby="calendarsHeading">
+            <header>
+                <h2 id="calendarsHeading">Takvimlerim</h2>
+                <button type="button" class="icon-btn icon-btn-sm" data-command="new-calendar" aria-label="Yeni takvim oluştur" title="Yeni takvim">
+                    <svg class="icon"><use href="#i-plus" /></svg>
+                </button>
+            </header>
+            <ul class="side-list" id="calendarList"></ul>
         </section>
 
-        <!-- Sağ bilgi paneli -->
-        <aside class="day-panel">
-            <div class="day-panel-heading">
-                <span class="panel-eyebrow">GÜN DETAYI</span>
-                <h3>Seçili Gün</h3>
-            </div>
+        <section class="side-section" aria-labelledby="categoriesHeading">
+            <header>
+                <h2 id="categoriesHeading">Kategoriler</h2>
+                <button type="button" class="icon-btn icon-btn-sm" data-command="new-category" aria-label="Yeni kategori oluştur" title="Yeni kategori">
+                    <svg class="icon"><use href="#i-plus" /></svg>
+                </button>
+            </header>
+            <ul class="side-list" id="categoryList"></ul>
+        </section>
+    </aside>
 
-            <div class="selected-date-display">
-                <span id="selectedDayNumber"
-                      class="selected-day-number"></span>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-                <div class="selected-day-meta">
-                    <span id="selectedWeekday"></span>
-                    <strong id="selectedMonthYear"></strong>
-                </div>
-            </div>
+    <section class="stage" aria-label="Takvim">
+        <div class="progress" id="progress" hidden></div>
+        <div class="stage-error" id="stageError" role="alert" hidden>
+            <svg class="icon"><use href="#i-alert" /></svg>
+            <span></span>
+            <button type="button" class="btn btn-outline" data-command="retry">Tekrar dene</button>
+        </div>
+        <div class="stage-view" id="stage"></div>
+    </section>
 
-            <div class="day-panel-divider"></div>
-
-            <div id="dayEventsStatus"
-                 class="day-events-status"
-                 role="status"
-                 hidden></div>
-
-            <div id="dayEventList"
-                 class="day-event-list"
-                 aria-label="Seçili günün etkinlikleri"></div>
-
-            <div id="dayEventsEmpty"
-                 class="empty-events"
-                 hidden>
-                <div class="empty-events-icon">
-                    <svg viewBox="0 0 24 24"
-                         width="25" height="25"
-                         fill="none"
-                         stroke="currentColor"
-                         stroke-width="1.7"
-                         stroke-linecap="round"
-                         stroke-linejoin="round"
-                         aria-hidden="true">
-                        <rect x="3" y="5"
-                              width="18" height="16" rx="2"/>
-                        <path d="M7 3v4M17 3v4M3 10h18"/>
-                        <path d="M9 15h6"/>
-                    </svg>
-                </div>
-
-                <h4>Henüz etkinlik yok</h4>
-                <p>
-                    Bu güne ait etkinlik bulunmuyor.
-                </p>
-            </div>
-
-            <button id="addDayEventBtn"
-                    type="button"
-                    class="btn btn-outline-primary w-100 add-day-event-btn">
-                + Bu güne etkinlik ekle
-            </button>
-        </aside>
-
-    </div>
+    <button type="button" class="fab" data-command="create" aria-label="Yeni etkinlik">
+        <svg class="icon"><use href="#i-plus" /></svg>
+    </button>
 </div>
 
-<partial name="_EventModal" />
+<partial name="_EventForms" />
+<partial name="_ManageDialogs" />
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+@Html.AntiForgeryToken()
 
 @section Scripts {
-    <script src="~/js/events.js"
-            asp-append-version="true"></script>
-    <script src="~/js/calendar.js"
+    <script type="module"
+            src="~/js/calendar/main.js"
             asp-append-version="true"></script>
 }

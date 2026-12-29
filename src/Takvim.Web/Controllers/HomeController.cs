@@ -1,28 +1,20 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Takvim.Web.Models;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Takvim.Web.Controllers;
 
 public class HomeController : Controller
 {
-    
-[Authorize]
-public IActionResult Index()
-{
-    return View();
-}
-
-
-    public IActionResult Privacy()
-    {
-        return View();
-    }
+    /// <summary>Takvim uygulaması. Görünüm ve tarih adres satırından okunur.</summary>
+    [Authorize]
+    public IActionResult Index() => View();
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-    }
+    public IActionResult Error() =>
+        View(new ErrorViewModel
+        {
+            RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier
+        });
 }

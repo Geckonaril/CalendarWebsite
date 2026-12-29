@@ -1,4 +1,3 @@
-
 @model Takvim.Web.Controllers.RegisterForm
 
 @{
@@ -17,13 +16,8 @@
     <section class="auth-form-panel">
         <div class="auth-form-content">
 
-            <div class="auth-brand">
-                Takvim<span>+</span>
-            </div>
-
             <div class="auth-heading">
-                <span class="auth-eyebrow">YENİ HESAP</span>
-                <h1>Planlamaya başla.</h1>
+                <h1>Planlamaya başla</h1>
                 <p>
                     Takvim+ hesabını oluştur ve
                     planlarını tek bir yerden yönet.
@@ -35,7 +29,7 @@
                   method="post">
 
                 <div asp-validation-summary="ModelOnly"
-                     class="text-danger small mb-3"></div>
+                     role="alert"></div>
 
                 <div class="auth-field">
                     <label asp-for="Name" class="form-label">
@@ -44,11 +38,10 @@
 
                     <input asp-for="Name"
                            class="form-control"
-                           placeholder="Adınız Soyadınız"
+                           placeholder="Adın ve soyadın"
                            autocomplete="name" />
 
-                    <span asp-validation-for="Name"
-                          class="text-danger small"></span>
+                    <span asp-validation-for="Name"></span>
                 </div>
 
                 <div class="auth-field">
@@ -61,8 +54,7 @@
                            placeholder="ornek@email.com"
                            autocomplete="email" />
 
-                    <span asp-validation-for="Email"
-                          class="text-danger small"></span>
+                    <span asp-validation-for="Email"></span>
                 </div>
 
                 <div class="auth-field">
@@ -72,7 +64,7 @@
 
                     <input asp-for="Password"
                            class="form-control"
-                           placeholder="Güçlü bir parola oluşturun"
+                           placeholder="Güçlü bir parola belirle"
                            autocomplete="new-password" />
 
                     <div class="password-hint">
@@ -80,8 +72,7 @@
                         bir küçük harf ve bir rakam içermelidir.
                     </div>
 
-                    <span asp-validation-for="Password"
-                          class="text-danger small"></span>
+                    <span asp-validation-for="Password"></span>
                 </div>
 
                 <div class="auth-field">
@@ -92,16 +83,15 @@
 
                     <input asp-for="ConfirmPassword"
                            class="form-control"
-                           placeholder="Parolanızı tekrar girin"
+                           placeholder="Parolanı tekrar gir"
                            autocomplete="new-password" />
 
-                    <span asp-validation-for="ConfirmPassword"
-                          class="text-danger small"></span>
+                    <span asp-validation-for="ConfirmPassword"></span>
                 </div>
 
                 <button type="submit"
-                        class="auth-submit">
-                    Hesap Oluştur
+                        class="btn btn-primary auth-submit">
+                    Hesap oluştur
                 </button>
             </form>
 
@@ -118,10 +108,6 @@
 
     <aside class="auth-promo">
         <div class="auth-promo-content">
-
-            <span class="promo-eyebrow">
-                TAKVİM+ İLE TANIŞ
-            </span>
 
             <h2>
                 Daha düzenli günler,<br />
@@ -152,7 +138,7 @@
 
                 <div class="promo-feature">
                     <span class="feature-dot"></span>
-                    Kişisel takvimler ve hatırlatıcılar
+                    Kişisel takvimler ve tekrarlanan etkinlikler
                 </div>
             </div>
 

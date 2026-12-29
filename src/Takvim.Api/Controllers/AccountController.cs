@@ -34,20 +34,23 @@ public class AccountController : ControllerBase
     private readonly UserManager<AppUser> _users;
     private readonly SignInManager<AppUser> _signIn;
     private readonly TokenService _tokens;
+    private readonly CalendarService _calendars;
 
     public AccountController(
         UserManager<AppUser> users,
         SignInManager<AppUser> signIn,
-        TokenService tokens)
+        TokenService tokens,
+        CalendarService calendars)
     {
         _users = users;
         _signIn = signIn;
         _tokens = tokens;
+        _calendars = calendars;
     }
 
     [HttpPost("register")]
     public async Task<IActionResult> Register(
-        RegisterRequest request)
+        RegisterRequest request, CancellationToken ct)
     {
         var user = new AppUser
         {
@@ -63,7 +66,9 @@ public class AccountController : ControllerBase
         {
             return BadRequest(new
             {
-                errors = result.Errors.Select(x => x.Description)
+                errors = result.Errors
+                    .Select(x => x.Description)
+                    .Distinct()
             });
         }
 
@@ -77,6 +82,9 @@ public class AccountController : ControllerBase
                 message = "Kullanıcı rolü atanamadı."
             });
         }
+
+        // Yeni kullanıcı ilk girişinde hazır bir takvimle karşılaşsın
+        await _calendars.GetDefaultIdAsync(user.Id, ct);
 
         return Ok(new { message = "Kayıt başarılı." });
     }

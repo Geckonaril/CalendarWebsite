@@ -1,0 +1,198 @@
+@* Takvim ve kategori yönetimi, görünüm ayarları, kısayollar ve onay pencereleri *@
+
+<dialog class="dialog dialog-sm" id="calendarDialog" aria-labelledby="calendarDialogTitle">
+    <form novalidate>
+        <header class="dialog-head">
+            <h2 id="calendarDialogTitle">Yeni takvim</h2>
+            <button type="button" class="icon-btn" data-close aria-label="Kapat">
+                <svg class="icon"><use href="#i-close" /></svg>
+            </button>
+        </header>
+        <div class="dialog-body">
+            <label class="field">
+                Ad
+                <input type="text" class="form-control" name="name" maxlength="100" placeholder="Örn. Okul, Spor, Aile" autocomplete="off" />
+            </label>
+            <p class="field-error" data-error="name" hidden></p>
+
+            <label class="field">
+                <span>Açıklama <small>isteğe bağlı</small></span>
+                <textarea class="form-control" name="description" rows="2" maxlength="500"></textarea>
+            </label>
+
+            <div class="field">
+                Renk
+                <div class="swatches" data-colors role="radiogroup" aria-label="Takvim rengi"></div>
+            </div>
+
+            <label class="switch">
+                <input type="checkbox" role="switch" name="isDefault" />
+                <span>Varsayılan takvim yap <small>Yeni etkinlikler buraya eklenir</small></span>
+            </label>
+
+            <p class="form-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-foot">
+            <button type="button" class="btn btn-ghost" data-close>Vazgeç</button>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="dialog dialog-sm" id="categoryDialog" aria-labelledby="categoryDialogTitle">
+    <form novalidate>
+        <header class="dialog-head">
+            <h2 id="categoryDialogTitle">Yeni kategori</h2>
+            <button type="button" class="icon-btn" data-close aria-label="Kapat">
+                <svg class="icon"><use href="#i-close" /></svg>
+            </button>
+        </header>
+        <div class="dialog-body">
+            <label class="field">
+                Ad
+                <input type="text" class="form-control" name="name" maxlength="80" placeholder="Örn. Dönem projesi" autocomplete="off" />
+            </label>
+            <p class="field-error" data-error="name" hidden></p>
+
+            <div class="field">
+                Renk
+                <div class="swatches" data-colors role="radiogroup" aria-label="Kategori rengi"></div>
+            </div>
+
+            <p class="form-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-foot">
+            <button type="button" class="btn btn-ghost" data-close>Vazgeç</button>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="dialog dialog-sm" id="deleteCalendarDialog" aria-labelledby="deleteCalendarTitle">
+    <form novalidate>
+        <header class="dialog-head">
+            <h2 id="deleteCalendarTitle">Takvimi sil</h2>
+        </header>
+        <div class="dialog-body">
+            <p data-summary></p>
+            <div class="radio-list">
+                <label>
+                    <input type="radio" name="mode" value="move" checked />
+                    <span>
+                        Etkinlikleri başka takvime taşı
+                        <select class="form-select" name="moveTo" aria-label="Hedef takvim"></select>
+                    </span>
+                </label>
+                <label>
+                    <input type="radio" name="mode" value="delete" />
+                    <span>Etkinlikleri de kalıcı olarak sil <small>Bu işlem geri alınamaz.</small></span>
+                </label>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+        </div>
+        <footer class="dialog-foot">
+            <button type="button" class="btn btn-ghost" data-close>Vazgeç</button>
+            <button type="submit" class="btn btn-danger">Takvimi sil</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="dialog dialog-sm" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <form method="dialog">
+        <header class="dialog-head">
+            <h2 id="confirmTitle"></h2>
+        </header>
+        <div class="dialog-body">
+            <p id="confirmText"></p>
+        </div>
+        <footer class="dialog-foot">
+            <button type="submit" class="btn btn-ghost" value="cancel">Vazgeç</button>
+            <button type="submit" class="btn btn-danger" value="ok"></button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="dialog dialog-sm" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form method="dialog">
+        <header class="dialog-head">
+            <h2 id="settingsTitle">Görünüm ayarları</h2>
+            <button type="submit" class="icon-btn" aria-label="Kapat">
+                <svg class="icon"><use href="#i-close" /></svg>
+            </button>
+        </header>
+        <div class="dialog-body settings">
+            <fieldset>
+                <legend>Tema</legend>
+                <div class="segmented segmented-radio">
+                    <label><input type="radio" name="theme" value="system" /><span>Sistem</span></label>
+                    <label><input type="radio" name="theme" value="light" /><span>Açık</span></label>
+                    <label><input type="radio" name="theme" value="dark" /><span>Koyu</span></label>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Yoğunluk</legend>
+                <div class="segmented segmented-radio">
+                    <label><input type="radio" name="density" value="comfortable" /><span>Rahat</span></label>
+                    <label><input type="radio" name="density" value="compact" /><span>Sıkışık</span></label>
+                </div>
+            </fieldset>
+
+            <label class="setting-line">
+                Haftanın ilk günü
+                <select class="form-select" name="weekStart">
+                    <option value="1">Pazartesi</option>
+                    <option value="0">Pazar</option>
+                    <option value="6">Cumartesi</option>
+                </select>
+            </label>
+
+            <label class="setting-line">
+                Yeni etkinlik süresi
+                <select class="form-select" name="defaultMinutes">
+                    <option value="15">15 dakika</option>
+                    <option value="30">30 dakika</option>
+                    <option value="45">45 dakika</option>
+                    <option value="60">1 saat</option>
+                    <option value="90">1,5 saat</option>
+                    <option value="120">2 saat</option>
+                </select>
+            </label>
+
+            <label class="switch"><input type="checkbox" role="switch" name="showWeekends" /> Hafta sonlarını göster</label>
+            <label class="switch"><input type="checkbox" role="switch" name="showWeekNumbers" /> Hafta numaralarını göster</label>
+            <label class="switch"><input type="checkbox" role="switch" name="dimPast" /> Geçmiş etkinlikleri soluklaştır</label>
+        </div>
+        <footer class="dialog-foot">
+            <button type="submit" class="btn btn-primary">Tamam</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="dialog dialog-sm" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+    <form method="dialog">
+        <header class="dialog-head">
+            <h2 id="shortcutsTitle">Klavye kısayolları</h2>
+            <button type="submit" class="icon-btn" aria-label="Kapat">
+                <svg class="icon"><use href="#i-close" /></svg>
+            </button>
+        </header>
+        <div class="dialog-body">
+            <dl class="shortcuts">
+                <div><dt>Yeni etkinlik</dt><dd><kbd>C</kbd></dd></div>
+                <div><dt>Bugün</dt><dd><kbd>T</kbd></dd></div>
+                <div><dt>Tarihe git</dt><dd><kbd>G</kbd></dd></div>
+                <div><dt>Önceki / sonraki</dt><dd><kbd>K</kbd> <kbd>J</kbd></dd></div>
+                <div><dt>Gün görünümü</dt><dd><kbd>1</kbd> <kbd>D</kbd></dd></div>
+                <div><dt>Hafta görünümü</dt><dd><kbd>2</kbd> <kbd>W</kbd></dd></div>
+                <div><dt>Ay görünümü</dt><dd><kbd>3</kbd> <kbd>M</kbd></dd></div>
+                <div><dt>Yıl görünümü</dt><dd><kbd>4</kbd> <kbd>Y</kbd></dd></div>
+                <div><dt>Ajanda</dt><dd><kbd>5</kbd> <kbd>A</kbd></dd></div>
+                <div><dt>Seçili etkinliği düzenle</dt><dd><kbd>E</kbd></dd></div>
+                <div><dt>Seçili etkinliği sil</dt><dd><kbd>Delete</kbd></dd></div>
+                <div><dt>Son işlemi geri al</dt><dd><kbd>Z</kbd></dd></div>
+                <div><dt>Bu listeyi göster</dt><dd><kbd>?</kbd></dd></div>
+            </dl>
+        </div>
+    </form>
+</dialog>

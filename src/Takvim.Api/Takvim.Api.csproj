@@ -5,6 +5,9 @@
     <RazorLangVersion>Latest</RazorLangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- XML açıklamaları Swagger'da görünür; açıklamasız üyeler için uyarı verilmez -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <UserSecretsId>b5716463-7df9-4ac5-b63d-d9d3aa1c8633</UserSecretsId>
   </PropertyGroup>
 

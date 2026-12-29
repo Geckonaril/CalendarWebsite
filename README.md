@@ -42,24 +42,48 @@ PostgreSQL üzerinde takvim_db veritabanı kullanılır.
 
 Bağlantı bilgileri .NET User Secrets ile saklanır.
 
-## Etkinlik API'si (4. Hafta)
+Yeni bir migration geldiğinde veritabanı güncellenmelidir; güncellenmezse
+API açılışta bunu söyleyerek durur:
 
-Etkinlikler için RESTful Web API (`/api/events`), JWT Bearer ile korunur.
-Kullanıcı yalnızca kendi takvimlerindeki etkinliklere erişebilir.
+    cd src/Takvim.Api
+    dotnet ef database update
+
+## REST API
+
+Bütün uç noktalar JWT Bearer ile korunur. Kullanıcı yalnızca kendi
+takvimlerine, kategorilerine ve etkinliklerine erişebilir.
 
 | Yöntem | Uç nokta | Açıklama |
 |--------|----------|----------|
-| GET | /api/events?from=&to= | Etkinlikleri listeler (isteğe bağlı UTC tarih aralığı) |
+| GET | /api/events?from=&to= | Etkinlikleri listeler; aralık verilirse tekrarlar tek tek açılır |
 | GET | /api/events/{id} | Tek etkinlik |
-| POST | /api/events | Etkinlik oluşturur (takvim verilmezse varsayılan "Takvimim" kullanılır) |
-| PUT | /api/events/{id} | Etkinliği günceller |
-| DELETE | /api/events/{id} | Etkinliği siler |
+| POST | /api/events | Etkinlik oluşturur (takvim verilmezse varsayılan takvime eklenir) |
+| PUT | /api/events/{id}?scope=&occurrence= | Etkinliği günceller |
+| DELETE | /api/events/{id}?scope=&occurrence= | Etkinliği siler |
+| GET, POST | /api/calendars | Takvimleri listeler, takvim oluşturur |
+| GET, PUT | /api/calendars/{id} | Takvimi getirir; adını, rengini, görünürlüğünü günceller |
+| DELETE | /api/calendars/{id}?moveTo= | Takvimi siler; istenirse etkinlikleri başka takvime taşır |
+| GET, POST | /api/categories | Hazır ve kişisel kategorileri listeler, kategori oluşturur |
+| GET, PUT, DELETE | /api/categories/{id} | Kişisel kategoriyi yönetir (hazır kategoriler salt okunurdur) |
+| GET | /api/holidays?from=&to= | Türkiye'deki resmî tatiller |
+
+### Tekrarlanan etkinlikler
+
+Tekrar kuralı iCalendar (RFC 5545) RRULE biçimindedir:
+
+    FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10     pazartesi ve çarşamba, 10 kez
+    FREQ=MONTHLY;BYDAY=-1FR              her ayın son cuması
+    FREQ=YEARLY;UNTIL=20301231           31.12.2030'a kadar her yıl
+
+Güncelleme ve silmede `scope` değişikliğin kapsamını belirler: `This`
+(yalnızca bu etkinlik), `Following` (bu ve sonrakiler) veya `All` (tümü).
+`occurrence`, listeden gelen `occurrenceStartUtc` değeridir.
 
 ### Swagger ile test
 
 1. API'yi çalıştırın ve http://localhost:5055/swagger adresini açın.
 2. `POST /api/account/login` ile giriş yapın, yanıttaki `accessToken` değerini kopyalayın.
-3. Sağ üstteki **Authorize** düğmesine token'ı yapıştırın; ardından Events uç noktalarını deneyin.
+3. Sağ üstteki **Authorize** düğmesine token'ı yapıştırın; ardından uç noktaları deneyin.
 
 Alternatif olarak `src/Takvim.Api/Takvim.Api.http` dosyasındaki hazır istekler kullanılabilir.
 
@@ -70,17 +94,14 @@ Alternatif olarak `src/Takvim.Api/Takvim.Api.http` dosyasındaki hazır istekler
 
     dotnet user-secrets set "Jwt:Key" "<en-az-32-karakterlik-gizli-anahtar>"
 
-Web uygulaması girişte aldığı token'ı oturum çerezinde saklar ve API isteklerine
-otomatik olarak ekler. Web arayüzünde etkinlik ekleme, listeleme, güncelleme ve
-silme işlemleri **Takvimim** (aylık takvim) ve **Etkinliklerim** sayfalarından yapılır.
+Web uygulaması girişte aldığı token'ı oturum çerezinde saklar. Tarayıcıdaki
+JavaScript API'ye doğrudan değil, token'ı ekleyen `ApiProxyController` üzerinden ulaşır.
 
 ## Planlanan Özellikler
 
-- Kullanıcı kayıt ve giriş işlemleri
-- Günlük, haftalık ve aylık takvim
-- Kategori ve hatırlatıcı yönetimi
+- Etkinlik arama ve filtreleme
+- Hatırlatıcı yönetimi
 - Yönetici paneli
-- Rol bazlı yetkilendirme
 
 
 ## Haftalık Geliştirme Süreci
@@ -133,10 +154,28 @@ silme işlemleri **Takvimim** (aylık takvim) ve **Etkinliklerim** sayfalarında
 - Sol navigasyon menüsü, aylık takvim, seçili gün paneli ve giriş/kayıt ekranları yeniden tasarlandı.
 - Form doğrulamaları, hatalı parola ve kullanıcı oturum testleri gerçekleştirildi.
 
-### Hafta 4 — Planlanan Geliştirmeler
+### Hafta 4 — Etkinlik API'si ve Swagger
 
-- Etkinlik yönetimi için RESTful Web API CRUD endpoint'lerinin geliştirilmesi.
-- Etkinlik oluşturma, listeleme, güncelleme ve silme işlemlerinin tamamlanması.
-- API endpoint'lerinin Swagger/OpenAPI üzerinden test edilmesi.
-- Etkinlik yönetiminin Takvim+ web arayüzüne entegre edilmesi.
-- Kullanıcıların yalnızca kendilerine ait etkinlikleri yönetebilmesi için erişim kontrollerinin uygulanması.
+- Etkinlikler için RESTful Web API CRUD endpoint'leri (`/api/events`) geliştirildi.
+- Girişte JWT üretilmesi ve API'nin JWT Bearer ile korunması sağlandı.
+- Kullanıcıların yalnızca kendi etkinliklerine erişebilmesi için kontroller uygulandı.
+- Swagger arayüzü `Authorize` desteğiyle eklendi ve endpoint'ler buradan test edildi.
+- Web arayüzünden etkinlik ekleme, listeleme, güncelleme ve silme işlemleri tamamlandı.
+
+### Hafta 5 — Takvim Görünümleri, Takvim ve Kategori Yönetimi
+
+- Günlük, haftalık ve aylık görünümler geliştirildi; yıl ve ajanda görünümleri eklendi.
+- Takvim oluşturma, düzenleme, gizleme, varsayılan yapma ve etkinlikleri taşıyarak silme işlemleri eklendi.
+- Hazır kategoriler ve kullanıcıya özel kategoriler oluşturuldu.
+- Takvim, kategori ve etkinlik düzeyinde renk seçenekleri uygulandı.
+- Tekrarlanan etkinlikler ve tek tekrarı, sonrakileri veya tüm seriyi değiştirme desteği eklendi.
+- Sürükleyerek etkinlik oluşturma, taşıma ve uzatma; hızlı ekleme ve geri alma özellikleri geliştirildi.
+- Türkiye'deki resmî tatiller takvimde gösterildi (harici API kullanılmadan).
+- Koyu tema, görünüm ayarları, klavye kısayolları ve telefon düzeni eklendi.
+- `AddCalendarManagementAndRecurrence` migration'ı oluşturuldu.
+
+### Hafta 6 — Planlanan Geliştirmeler
+
+- Etkinlik arama ve filtreleme özelliklerinin geliştirilmesi.
+- Hatırlatıcı yönetimi işlemlerinin uygulanması.
+- Veri doğrulama kontrollerinin geliştirilmesi.

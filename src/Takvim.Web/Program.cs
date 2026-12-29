@@ -54,6 +54,9 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Tarihler ve büyük/küçük harf dönüşümleri sunucunun diline göre değişmesin
+app.UseRequestLocalization("tr-TR");
+
 app.UseRouting();
 
 app.UseAuthentication();

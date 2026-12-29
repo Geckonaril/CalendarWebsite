@@ -1,0 +1,181 @@
+@* Etkinlik formları: hızlı ekleme balonu, ayrıntılı düzenleme penceresi
+   ve tekrarlanan etkinliklerde değişikliğin kapsamını soran pencere. *@
+
+<div class="popover-card quick-create" id="quickCreate" role="dialog" aria-label="Hızlı etkinlik ekle" popover="manual">
+    <form novalidate data-compact>
+        <div class="popover-actions">
+            <button type="button" class="icon-btn" data-close aria-label="Kapat">
+                <svg class="icon"><use href="#i-close" /></svg>
+            </button>
+        </div>
+
+        <input type="text" class="title-input" name="title" maxlength="200"
+               placeholder="Başlık ekle" aria-label="Başlık" autocomplete="off" />
+        <p class="field-error" data-error="title" hidden></p>
+
+        <div class="form-row">
+            <svg class="icon"><use href="#i-clock" /></svg>
+            <div class="when">
+                <div class="when-line">
+                    <input type="date" class="form-control" name="startDate" aria-label="Başlangıç tarihi" />
+                    <input type="time" class="form-control" name="startTime" aria-label="Başlangıç saati" />
+                    <span class="when-sep" aria-hidden="true">–</span>
+                    <input type="time" class="form-control" name="endTime" aria-label="Bitiş saati" />
+                    <input type="date" class="form-control" name="endDate" aria-label="Bitiş tarihi" />
+                </div>
+                <label class="switch">
+                    <input type="checkbox" role="switch" name="allDay" />
+                    Tüm gün
+                </label>
+                <p class="field-error" data-error="when" hidden></p>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <svg class="icon"><use href="#i-calendar" /></svg>
+            <div class="select-dot">
+                <select class="form-select" name="calendarId" aria-label="Takvim"></select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <svg class="icon"><use href="#i-tag" /></svg>
+            <div class="chips" data-categories role="radiogroup" aria-label="Kategori"></div>
+        </div>
+
+        <p class="form-error" role="alert" hidden></p>
+
+        <div class="popover-foot">
+            <button type="button" class="btn btn-ghost" data-more>Tüm seçenekler</button>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+    </form>
+</div>
+
+<dialog class="dialog" id="eventDialog" aria-labelledby="eventDialogTitle">
+    <form novalidate>
+        <header class="dialog-head">
+            <h2 id="eventDialogTitle">Yeni etkinlik</h2>
+            <button type="button" class="icon-btn" data-close aria-label="Kapat">
+                <svg class="icon"><use href="#i-close" /></svg>
+            </button>
+        </header>
+
+        <div class="dialog-body">
+            <input type="text" class="title-input" name="title" maxlength="200"
+                   placeholder="Başlık ekle" aria-label="Başlık" autocomplete="off" />
+            <p class="field-error" data-error="title" hidden></p>
+
+            <div class="form-row">
+                <svg class="icon"><use href="#i-clock" /></svg>
+                <div class="when">
+                    <div class="when-line">
+                        <input type="date" class="form-control" name="startDate" aria-label="Başlangıç tarihi" />
+                        <input type="time" class="form-control" name="startTime" aria-label="Başlangıç saati" />
+                        <span class="when-sep" aria-hidden="true">–</span>
+                        <input type="time" class="form-control" name="endTime" aria-label="Bitiş saati" />
+                        <input type="date" class="form-control" name="endDate" aria-label="Bitiş tarihi" />
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" role="switch" name="allDay" />
+                        Tüm gün
+                    </label>
+                    <p class="field-error" data-error="when" hidden></p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <svg class="icon"><use href="#i-repeat" /></svg>
+                <div class="repeat" data-repeat>
+                    <select class="form-select" name="repeat" aria-label="Tekrar"></select>
+
+                    <div class="repeat-custom" data-repeat-custom hidden>
+                        <div class="inline-fields">
+                            <span>Her</span>
+                            <input type="number" class="form-control" name="interval" min="1" max="99" value="1" aria-label="Tekrar aralığı" />
+                            <select class="form-select" name="frequency" aria-label="Tekrar birimi">
+                                <option value="DAILY">gün</option>
+                                <option value="WEEKLY">hafta</option>
+                                <option value="MONTHLY">ay</option>
+                                <option value="YEARLY">yıl</option>
+                            </select>
+                        </div>
+                        <div class="weekday-toggles" data-weekdays role="group" aria-label="Tekrar günleri"></div>
+                        <select class="form-select" name="monthMode" aria-label="Aylık tekrar biçimi" hidden></select>
+                    </div>
+
+                    <div class="inline-fields" data-repeat-end hidden>
+                        <span>Bitiş</span>
+                        <select class="form-select" name="endMode" aria-label="Tekrarın bitişi">
+                            <option value="never">Süresiz</option>
+                            <option value="until">Tarihte</option>
+                            <option value="count">Tekrar sayısı</option>
+                        </select>
+                        <input type="date" class="form-control" name="until" aria-label="Son tekrar tarihi" hidden />
+                        <span class="suffix-field" hidden>
+                            <input type="number" class="form-control" name="count" min="1" max="730" value="10" aria-label="Toplam tekrar sayısı" />
+                            kez
+                        </span>
+                    </div>
+                    <p class="field-error" data-error="repeat" hidden></p>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <svg class="icon"><use href="#i-pin" /></svg>
+                <input type="text" class="form-control" name="location" maxlength="250"
+                       placeholder="Konum ekle" aria-label="Konum" autocomplete="off" />
+            </div>
+
+            <div class="form-row">
+                <svg class="icon"><use href="#i-calendar" /></svg>
+                <div class="select-dot">
+                    <select class="form-select" name="calendarId" aria-label="Takvim"></select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <svg class="icon"><use href="#i-tag" /></svg>
+                <div class="chips" data-categories role="radiogroup" aria-label="Kategori"></div>
+            </div>
+
+            <div class="form-row">
+                <svg class="icon"><use href="#i-color" /></svg>
+                <div class="swatches" data-colors role="radiogroup" aria-label="Renk"></div>
+            </div>
+
+            <div class="form-row">
+                <svg class="icon"><use href="#i-text" /></svg>
+                <textarea class="form-control" name="description" rows="3" maxlength="2000"
+                          placeholder="Açıklama ekle" aria-label="Açıklama"></textarea>
+            </div>
+
+            <p class="form-error" role="alert" hidden></p>
+        </div>
+
+        <footer class="dialog-foot">
+            <button type="button" class="btn btn-danger-soft" data-delete hidden>Sil</button>
+            <button type="button" class="btn btn-ghost" data-close>Vazgeç</button>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="dialog dialog-sm" id="scopeDialog" aria-labelledby="scopeDialogTitle">
+    <form method="dialog">
+        <header class="dialog-head">
+            <h2 id="scopeDialogTitle"></h2>
+        </header>
+        <div class="dialog-body">
+            <div class="radio-list">
+                <label><input type="radio" name="scope" value="this" /> Yalnızca bu etkinlik</label>
+                <label><input type="radio" name="scope" value="following" /> Bu ve sonraki etkinlikler</label>
+                <label><input type="radio" name="scope" value="all" /> Tüm etkinlikler</label>
+            </div>
+        </div>
+        <footer class="dialog-foot">
+            <button type="submit" class="btn btn-ghost" value="cancel" formnovalidate>Vazgeç</button>
+            <button type="submit" class="btn btn-primary" value="ok">Tamam</button>
+        </footer>
+    </form>
+</dialog>

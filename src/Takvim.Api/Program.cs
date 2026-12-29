@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Takvim.Api.Data;
+using Takvim.Api.Infrastructure;
 using Takvim.Api.Models;
 using Takvim.Api.OpenApi;
 using Takvim.Api.Services;
@@ -17,6 +18,15 @@ builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 });
+
+// Hatalar her zaman ProblemDetails (JSON) olarak döner
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+// Uygulama servisleri
+builder.Services.AddScoped<CalendarService>();
+builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<EventService>();
 
 // PostgreSQL bağlantısı
 var connectionString =
@@ -46,6 +56,7 @@ builder.Services
         options.Lockout.AllowedForNewUsers = true;
     })
     .AddEntityFrameworkStores<AppDbContext>()
+    .AddErrorDescriber<TurkishIdentityErrorDescriber>()
     .AddDefaultTokenProviders();
 
 builder.Services.ConfigureApplicationCookie(options =>
@@ -103,6 +114,8 @@ builder.Services
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 // OpenAPI
 if (app.Environment.IsDevelopment())
@@ -182,6 +195,20 @@ app.MapGet("/api/health/database", async (
 
 using (var scope = app.Services.CreateScope())
 {
+    // Güncellenmemiş veritabanıyla açılıp her istekte hata vermek yerine
+    // ne yapılması gerektiğini baştan söyle
+    var pendingMigrations = await scope.ServiceProvider
+        .GetRequiredService<AppDbContext>()
+        .Database.GetPendingMigrationsAsync();
+
+    if (pendingMigrations.Any())
+    {
+        throw new InvalidOperationException(
+            "Veritabanı güncel değil. src/Takvim.Api klasöründe " +
+            "'dotnet ef database update' komutunu çalıştırın. Bekleyenler: " +
+            string.Join(", ", pendingMigrations));
+    }
+
     var roleManager = scope.ServiceProvider
         .GetRequiredService<RoleManager<IdentityRole<int>>>();
 

@@ -1,7 +1,8 @@
-
 using System.ComponentModel.DataAnnotations;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,27 +12,32 @@ namespace Takvim.Web.Controllers;
 
 public class RegisterForm
 {
-    [Required(ErrorMessage = "Adınızı girin.")]
+    [Required(ErrorMessage = "Adını gir.")]
+    [StringLength(100, ErrorMessage = "Ad en fazla 100 karakter olabilir.")]
     public string Name { get; set; } = "";
 
-    [Required, EmailAddress]
+    [Required(ErrorMessage = "E-posta adresini gir.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi gir.")]
     public string Email { get; set; } = "";
 
-    [Required, MinLength(8)]
+    [Required(ErrorMessage = "Bir parola belirle.")]
+    [MinLength(8, ErrorMessage = "Parola en az 8 karakter olmalı.")]
     [DataType(DataType.Password)]
     public string Password { get; set; } = "";
 
-    [Required, Compare(nameof(Password))]
+    [Required(ErrorMessage = "Parolanı tekrar gir.")]
+    [Compare(nameof(Password), ErrorMessage = "Parolalar aynı değil.")]
     [DataType(DataType.Password)]
     public string ConfirmPassword { get; set; } = "";
 }
 
 public class LoginForm
 {
-    [Required, EmailAddress]
+    [Required(ErrorMessage = "E-posta adresini gir.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi gir.")]
     public string Email { get; set; } = "";
 
-    [Required]
+    [Required(ErrorMessage = "Parolanı gir.")]
     [DataType(DataType.Password)]
     public string Password { get; set; } = "";
 }
@@ -46,11 +52,18 @@ public record ApiUser(
 
 public class AccountController : Controller
 {
-    private readonly IHttpClientFactory _http;
+    private const string ApiUnavailable =
+        "Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar dene.";
 
-    public AccountController(IHttpClientFactory http)
+    private readonly IHttpClientFactory _http;
+    private readonly ILogger<AccountController> _logger;
+
+    public AccountController(
+        IHttpClientFactory http,
+        ILogger<AccountController> logger)
     {
         _http = http;
+        _logger = logger;
     }
 
     [AllowAnonymous, HttpGet]
@@ -70,31 +83,22 @@ public class AccountController : Controller
                 "/api/account/register",
                 new { form.Name, form.Email, form.Password });
 
-            
             if (!response.IsSuccessStatusCode)
             {
-                var errorBody = await response.Content.ReadAsStringAsync();
+                foreach (var error in await ReadErrorsAsync(response))
+                    ModelState.AddModelError("", error);
 
-                Console.WriteLine(
-                $"Kayıt API yanıtı: {(int)response.StatusCode}");
-
-                Console.WriteLine(errorBody);
-
-                ModelState.AddModelError(
-                    "",
-                "Kayıt işlemi başarısız. Ayrıntılar sunucu terminalinde.");
-
-            return View(form);
-}
-
+                return View(form);
+            }
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            ModelState.AddModelError("", "API bağlantısı kurulamadı.");
+            _logger.LogError(ex, "Kayıt sırasında API'ye bağlanılamadı.");
+            ModelState.AddModelError("", ApiUnavailable);
             return View(form);
         }
 
-        TempData["Success"] = "Hesabınız oluşturuldu. Giriş yapabilirsiniz.";
+        TempData["Success"] = "Hesabın oluşturuldu. Şimdi giriş yapabilirsin.";
         return RedirectToAction(nameof(Login));
     }
 
@@ -102,7 +106,7 @@ public class AccountController : Controller
     public IActionResult Login() => View(new LoginForm());
 
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(LoginForm form)
+    public async Task<IActionResult> Login(LoginForm form, string? returnUrl)
     {
         if (!ModelState.IsValid)
             return View(form);
@@ -118,23 +122,26 @@ public class AccountController : Controller
 
             if (!response.IsSuccessStatusCode)
             {
-                ModelState.AddModelError(
-                    "", "Giriş başarısız. Bilgilerinizi kontrol edin.");
+                ModelState.AddModelError("",
+                    response.StatusCode == HttpStatusCode.Unauthorized
+                        ? "E-posta veya parola hatalı."
+                        : ApiUnavailable);
                 return View(form);
             }
 
             user = await response.Content
                 .ReadFromJsonAsync<ApiUser>();
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            ModelState.AddModelError("", "API bağlantısı kurulamadı.");
+            _logger.LogError(ex, "Giriş sırasında API'ye bağlanılamadı.");
+            ModelState.AddModelError("", ApiUnavailable);
             return View(form);
         }
 
         if (user is null || string.IsNullOrEmpty(user.AccessToken))
         {
-            ModelState.AddModelError("", "Giriş yanıtı alınamadı.");
+            ModelState.AddModelError("", ApiUnavailable);
             return View(form);
         }
 
@@ -158,7 +165,10 @@ public class AccountController : Controller
                 ExpiresUtc = user.ExpiresAtUtc
             });
 
-        return RedirectToAction("Index", "Home");
+        // Yalnızca site içi adreslere dönülür (açık yönlendirme koruması)
+        return Url.IsLocalUrl(returnUrl)
+            ? LocalRedirect(returnUrl)
+            : RedirectToAction("Index", "Home");
     }
 
     [Authorize, HttpPost, ValidateAntiForgeryToken]
@@ -170,4 +180,37 @@ public class AccountController : Controller
 
     [HttpGet]
     public IActionResult AccessDenied() => View();
+
+    /// <summary>
+    /// API'nin hata yanıtındaki mesajları okur. "errors" alanı düz bir liste
+    /// veya alan adına göre gruplanmış (ValidationProblemDetails) olabilir.
+    /// </summary>
+    private async Task<List<string>> ReadErrorsAsync(HttpResponseMessage response)
+    {
+        var messages = new List<string>();
+
+        try
+        {
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+            if (body.TryGetProperty("errors", out var errors))
+            {
+                var items = errors.ValueKind == JsonValueKind.Object
+                    ? errors.EnumerateObject().SelectMany(x => x.Value.EnumerateArray())
+                    : errors.EnumerateArray();
+
+                messages.AddRange(items.Select(x => x.GetString()!));
+            }
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex,
+                "Kayıt yanıtı okunamadı ({StatusCode}).", (int)response.StatusCode);
+        }
+
+        if (messages.Count == 0)
+            messages.Add("Kayıt tamamlanamadı. Biraz sonra tekrar dene.");
+
+        return messages;
+    }
 }

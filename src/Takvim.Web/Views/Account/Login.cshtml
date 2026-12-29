@@ -1,9 +1,10 @@
-
 @model Takvim.Web.Controllers.LoginForm
 
 @{
     ViewData["Title"] = "Giriş Yap";
     ViewData["AuthPage"] = true;
+
+    var today = DateTime.Today;
 }
 
 @section Styles {
@@ -17,13 +18,8 @@
     <section class="auth-form-panel">
         <div class="auth-form-content">
 
-            <div class="auth-brand">
-                Takvim<span>+</span>
-            </div>
-
             <div class="auth-heading">
-                <span class="auth-eyebrow">HOŞ GELDİN</span>
-                <h1>Tekrar hoş geldin.</h1>
+                <h1>Tekrar hoş geldin</h1>
                 <p>
                     Planlarına kaldığın yerden devam etmek
                     için hesabına giriş yap.
@@ -32,17 +28,18 @@
 
             @if (TempData["Success"] != null)
             {
-                <div class="alert alert-success">
+                <div class="auth-success" role="status">
                     @TempData["Success"]
                 </div>
             }
 
             <form asp-controller="Account"
                   asp-action="Login"
+                  asp-route-returnUrl="@Context.Request.Query["ReturnUrl"]"
                   method="post">
 
                 <div asp-validation-summary="ModelOnly"
-                     class="text-danger small mb-3"></div>
+                     role="alert"></div>
 
                 <div class="auth-field">
                     <label asp-for="Email"
@@ -55,8 +52,7 @@
                            placeholder="ornek@email.com"
                            autocomplete="email" />
 
-                    <span asp-validation-for="Email"
-                          class="text-danger small"></span>
+                    <span asp-validation-for="Email"></span>
                 </div>
 
                 <div class="auth-field">
@@ -69,16 +65,15 @@
 
                     <input asp-for="Password"
                            class="form-control"
-                           placeholder="Parolanızı girin"
+                           placeholder="Parolanı gir"
                            autocomplete="current-password" />
 
-                    <span asp-validation-for="Password"
-                          class="text-danger small"></span>
+                    <span asp-validation-for="Password"></span>
                 </div>
 
                 <button type="submit"
-                        class="auth-submit">
-                    Giriş Yap
+                        class="btn btn-primary auth-submit">
+                    Giriş yap
                 </button>
             </form>
 
@@ -95,10 +90,6 @@
 
     <aside class="auth-promo">
         <div class="auth-promo-content">
-            <span class="promo-eyebrow">
-                ZAMANINI DAHA İYİ YÖNET
-            </span>
-
             <h2>
                 Her planın için<br />
                 tek bir yer.
@@ -112,11 +103,11 @@
             <div class="promo-preview">
                 <div class="promo-preview-top">
                     <strong>Takvimim</strong>
-                    <span>Kasım 2026</span>
+                    <span>@today.ToString("MMMM yyyy")</span>
                 </div>
 
                 <div class="promo-preview-row">
-                    <span class="promo-date">08</span>
+                    <span class="promo-date">@today.Day</span>
                     <div>
                         <strong>Gününü planla</strong>
                         <small>
@@ -126,7 +117,7 @@
                 </div>
 
                 <div class="promo-preview-row">
-                    <span class="promo-date">09</span>
+                    <span class="promo-date">@today.AddDays(1).Day</span>
                     <div>
                         <strong>Hedeflerine odaklan</strong>
                         <small>

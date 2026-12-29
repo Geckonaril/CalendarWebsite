@@ -13,7 +13,6 @@ public class AppDbContext
     {
     }
 
-    
     public DbSet<Calendar> Calendars => Set<Calendar>();
     public DbSet<CalendarEvent> Events => Set<CalendarEvent>();
     public DbSet<Category> Categories => Set<Category>();
@@ -24,16 +23,14 @@ public class AppDbContext
         base.OnModelCreating(modelBuilder);
 
         // USERS
-        
         modelBuilder.Entity<AppUser>(entity =>
         {
-        entity.ToTable("Users");
+            entity.ToTable("Users");
 
-        entity.Property(x => x.Name)
-            .HasMaxLength(100)
-            .IsRequired();
+            entity.Property(x => x.Name)
+                .HasMaxLength(100)
+                .IsRequired();
         });
-
 
         // CALENDARS
         modelBuilder.Entity<Calendar>(entity =>
@@ -51,10 +48,20 @@ public class AppDbContext
                 .HasMaxLength(7)
                 .IsRequired();
 
+            entity.Property(x => x.IsVisible)
+                .HasDefaultValue(true);
+
             entity.HasOne(x => x.User)
                 .WithMany(x => x.Calendars)
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(x => x.UserId);
+
+            // Bir kullanıcının yalnızca bir varsayılan takvimi olabilir
+            entity.HasIndex(x => x.UserId, "IX_Calendars_UserId_Default")
+                .IsUnique()
+                .HasFilter("\"IsDefault\"");
         });
 
         // CATEGORIES
@@ -69,6 +76,11 @@ public class AppDbContext
             entity.Property(x => x.ColorHex)
                 .HasMaxLength(7)
                 .IsRequired();
+
+            entity.HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // EVENTS
@@ -86,6 +98,17 @@ public class AppDbContext
             entity.Property(x => x.Location)
                 .HasMaxLength(250);
 
+            entity.Property(x => x.ColorHex)
+                .HasMaxLength(7);
+
+            entity.Property(x => x.TimeZoneId)
+                .HasMaxLength(64)
+                .HasDefaultValue("Europe/Istanbul")
+                .IsRequired();
+
+            entity.Property(x => x.RecurrenceRule)
+                .HasMaxLength(200);
+
             entity.HasOne(x => x.Calendar)
                 .WithMany(x => x.Events)
                 .HasForeignKey(x => x.CalendarId)
@@ -96,8 +119,18 @@ public class AppDbContext
                 .HasForeignKey(x => x.CategoryId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            entity.HasOne(x => x.Series)
+                .WithMany(x => x.Overrides)
+                .HasForeignKey(x => x.SeriesId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             entity.HasIndex(x =>
                 new { x.CalendarId, x.StartAtUtc });
+
+            // Serinin her tekrarı için en fazla bir istisna kaydı
+            entity.HasIndex(x =>
+                new { x.SeriesId, x.OriginalStartUtc })
+                .IsUnique();
         });
 
         // REMINDERS
@@ -110,4 +143,5 @@ public class AppDbContext
                 .HasForeignKey(x => x.EventId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
-    }}
+    }
+}

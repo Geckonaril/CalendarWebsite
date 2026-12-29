@@ -20,6 +20,58 @@ Content-Type: application/json
 GET {{Takvim.Api_HostAddress}}/api/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z
 Authorization: Bearer {{token}}
 
+### Takvimleri listele
+GET {{Takvim.Api_HostAddress}}/api/calendars
+Authorization: Bearer {{token}}
+
+### Takvim oluştur
+POST {{Takvim.Api_HostAddress}}/api/calendars
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Okul",
+  "colorHex": "#1F8540"
+}
+
+### Takvimi sil, etkinliklerini 1 numaralı takvime taşı
+DELETE {{Takvim.Api_HostAddress}}/api/calendars/2?moveTo=1
+Authorization: Bearer {{token}}
+
+### Kategorileri listele
+GET {{Takvim.Api_HostAddress}}/api/categories
+Authorization: Bearer {{token}}
+
+### Kategori oluştur
+POST {{Takvim.Api_HostAddress}}/api/categories
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Dönem projesi",
+  "colorHex": "#9238C4"
+}
+
+### Resmî tatiller
+GET {{Takvim.Api_HostAddress}}/api/holidays?from=2027-01-01&to=2028-01-01
+Authorization: Bearer {{token}}
+
+### Tekrarlanan etkinlik oluştur (pazartesi ve çarşamba, 10 kez)
+POST {{Takvim.Api_HostAddress}}/api/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Ağ Tabanlı Teknolojiler",
+  "startAtUtc": "2026-12-28T06:00:00Z",
+  "endAtUtc": "2026-12-28T08:50:00Z",
+  "recurrenceRule": "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10"
+}
+
+### Serinin yalnızca bir tekrarını sil
+DELETE {{Takvim.Api_HostAddress}}/api/events/1?scope=This&occurrence=2026-12-30T06:00:00Z
+Authorization: Bearer {{token}}
+
 ### Etkinlik oluştur
 POST {{Takvim.Api_HostAddress}}/api/events
 Authorization: Bearer {{token}}

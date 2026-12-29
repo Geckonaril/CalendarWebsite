@@ -246,6 +246,14 @@ namespace Takvim.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsVisible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -257,6 +265,10 @@ namespace Takvim.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_Calendars_UserId_Default")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\"");
 
                     b.ToTable("Calendars");
                 });
@@ -275,6 +287,10 @@ namespace Takvim.Api.Data.Migrations
                     b.Property<int?>("CategoryId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ColorHex")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -285,12 +301,35 @@ namespace Takvim.Api.Data.Migrations
                     b.Property<bool>("IsAllDay")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Location")
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
 
+                    b.Property<DateTime?>("OriginalStartUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RecurrenceEndUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RecurrenceRule")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("SeriesId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("StartAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("Europe/Istanbul");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -302,6 +341,9 @@ namespace Takvim.Api.Data.Migrations
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("CalendarId", "StartAtUtc");
+
+                    b.HasIndex("SeriesId", "OriginalStartUtc")
+                        .IsUnique();
 
                     b.ToTable("Events");
                 });
@@ -324,7 +366,12 @@ namespace Takvim.Api.Data.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Categories");
                 });
@@ -428,9 +475,26 @@ namespace Takvim.Api.Data.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Takvim.Api.Models.CalendarEvent", "Series")
+                        .WithMany("Overrides")
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.Navigation("Calendar");
 
                     b.Navigation("Category");
+
+                    b.Navigation("Series");
+                });
+
+            modelBuilder.Entity("Takvim.Api.Models.Category", b =>
+                {
+                    b.HasOne("Takvim.Api.Models.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Takvim.Api.Models.Reminder", b =>
@@ -456,6 +520,8 @@ namespace Takvim.Api.Data.Migrations
 
             modelBuilder.Entity("Takvim.Api.Models.CalendarEvent", b =>
                 {
+                    b.Navigation("Overrides");
+
                     b.Navigation("Reminders");
                 });
 
