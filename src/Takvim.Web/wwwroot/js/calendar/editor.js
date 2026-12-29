@@ -235,9 +235,7 @@ export function askScope(ev, action, { allowThis = true } = {}) {
     options[0].closest("label").hidden = !allowThis;
     options[allowThis ? 0 : 1].checked = true;
 
-    closePopover();
-    scopeDialog.returnValue = "";
-    scopeDialog.showModal();
+    openDialog(scopeDialog);
 
     return new Promise((resolve) => {
         scopeDialog.addEventListener("close", () => {
