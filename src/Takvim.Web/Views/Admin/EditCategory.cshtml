@@ -1,0 +1,44 @@
+@model CategoryForm
+
+@{
+    var isNew = ViewContext.RouteData.Values["id"] is null;
+
+    ViewData["Title"] = isNew ? "Yeni kategori" : "Kategoriyi düzenle";
+    ViewData["Section"] = "Categories";
+}
+
+<a class="crumb" asp-action="Categories" asp-route-id="">
+    <svg class="icon"><use href="#i-left" /></svg>
+    Hazır kategoriler
+</a>
+
+<form class="panel admin-form" method="post">
+    <h1>@ViewData["Title"]</h1>
+
+    @if (!isNew)
+    {
+        <p class="panel-note">Değişiklik bütün kullanıcıların takviminde görünür.</p>
+    }
+
+    <div class="field">
+        <label asp-for="Name">Ad</label>
+        <input asp-for="Name" class="form-control" placeholder="Örn. Kulüp" autocomplete="off" />
+        <span asp-validation-for="Name"></span>
+    </div>
+
+    <div class="field">
+        Renk
+        <input type="hidden" asp-for="ColorHex" />
+        <div data-color-picker="ColorHex"></div>
+        <span asp-validation-for="ColorHex"></span>
+    </div>
+
+    <footer>
+        <a class="btn btn-ghost" asp-action="Categories" asp-route-id="">Vazgeç</a>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+    </footer>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

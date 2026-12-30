@@ -8,9 +8,9 @@ namespace Takvim.Web.Controllers;
 public class HomeController : Controller
 {
     /// <summary>Takvim uygulaması. Görünüm ve tarih adres satırından okunur.</summary>
-    [Authorize]
     public IActionResult Index() => View();
 
+    [AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() =>
         View(new ErrorViewModel

@@ -56,6 +56,14 @@ export const iconButton = (name, label, onClick) =>
         type: "button", class: "icon-btn", "aria-label": label, title: label, onClick
     }, icon(name));
 
+/** Metindeki web adreslerini bağlantıya çevirir (HTML yorumlanmaz). */
+export function linkify(text) {
+    return text.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) =>
+        i % 2 === 1
+            ? h("a", { href: part, target: "_blank", rel: "noopener noreferrer" }, part)
+            : part);
+}
+
 /** Düz renk üzerinde okunacak yazı rengi (WCAG kontrastına göre). */
 export function textOn(hex) {
     const [r, g, b] = [1, 3, 5].map((i) => {
@@ -341,13 +349,19 @@ export function openDialog(dialog, { canClose = () => true } = {}) {
     dialog.showModal();
 }
 
-/** Onay ister; kullanıcı kabul ederse true döner. */
-export function confirm({ title, text, action }) {
+/**
+ * Onay ister; kullanıcı kabul ederse true döner. isDanger, veri kaybettiren
+ * işlemlerde düğmeyi kırmızı yapar.
+ */
+export function confirm({ title, text, action, isDanger = true }) {
     const dialog = document.getElementById("confirmDialog");
+    const button = dialog.querySelector('[value="ok"]');
 
     dialog.querySelector("h2").textContent = title;
     dialog.querySelector(".dialog-body p").textContent = text;
-    dialog.querySelector('[value="ok"]').textContent = action;
+    button.textContent = action;
+    button.classList.toggle("btn-danger", isDanger);
+    button.classList.toggle("btn-primary", !isDanger);
 
     // Açık bir pencerenin üstünde de sorulabilir; o pencere kapanmaz
     dialog.returnValue = "";

@@ -18,6 +18,7 @@ public class AppDbContext
     public DbSet<CalendarEvent> Events => Set<CalendarEvent>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,6 +38,9 @@ public class AppDbContext
             entity.Property(x => x.Name)
                 .HasMaxLength(100)
                 .IsRequired();
+
+            entity.Property(x => x.IsActive)
+                .HasDefaultValue(true);
         });
 
         // CALENDARS
@@ -164,6 +168,20 @@ public class AppDbContext
             // Aynı etkinlikte aynı zamana iki hatırlatıcı konamaz
             entity.HasIndex(x => new { x.EventId, x.MinutesBefore })
                 .IsUnique();
+        });
+
+        // ANNOUNCEMENTS
+        modelBuilder.Entity<Announcement>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Title)
+                .HasMaxLength(120)
+                .IsRequired();
+
+            entity.Property(x => x.Message)
+                .HasMaxLength(1000)
+                .IsRequired();
         });
     }
 }

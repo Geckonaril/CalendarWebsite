@@ -15,6 +15,7 @@ import {
 import { initSidebar, renderSidebar } from "./sidebar.js";
 import { editCalendar, editCategory, openSettings, openShortcuts } from "./manage.js";
 import { initNotifier } from "./notifier.js";
+import { loadAnnouncements } from "./announcements.js";
 import * as month from "./views/month.js";
 import * as year from "./views/year.js";
 import * as agenda from "./views/agenda.js";
@@ -447,7 +448,10 @@ setInterval(() => {
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) hiddenAt = Date.now();
-    else if (Date.now() - hiddenAt > 60000 && !isPopoverOpen()) reloadAll();
+    else if (Date.now() - hiddenAt > 60000 && !isPopoverOpen()) {
+        reloadAll();
+        loadAnnouncements();
+    }
 });
 
 applyPrefs();
@@ -456,6 +460,7 @@ setRenderer(render);
 setSidebar(!isSmallScreen.matches && prefs.isSidebarOpen);
 navigate({}, { replace: true });
 onDataChange(() => currentList()?.load());
+loadAnnouncements();
 initNotifier((ev, el) => openEventCard(ev, el ?? { x: innerWidth / 2 - 190, y: 90 },
     { onShow: () => showInCalendar(ev) }));
 loadLists().catch((error) => {

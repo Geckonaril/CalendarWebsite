@@ -220,6 +220,52 @@
     flex: 1;
 }
 
+.announcement {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-height: 30vh;
+    padding: 11px 10px 11px 18px;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--line);
+    background: var(--brand-soft);
+    color: var(--ink);
+}
+
+.announcement > .icon {
+    margin-top: 1px;
+    color: var(--brand-ink);
+}
+
+.announcement div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.announcement strong {
+    font-weight: 650;
+}
+
+.announcement p {
+    margin: 0;
+    color: var(--ink-2);
+    line-height: 1.5;
+    white-space: pre-line;
+}
+
+.announcement small {
+    align-self: center;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.announcement .icon-btn {
+    width: 30px;
+    height: 30px;
+    margin: -4px 0;
+}
+
 .progress {
     position: absolute;
     inset: 0 0 auto 0;
@@ -1878,77 +1924,6 @@ body.resizing {
 .chips input:focus-visible + span {
     outline: 2px solid var(--brand);
     outline-offset: 2px;
-}
-
-.swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 6px;
-}
-
-.swatch {
-    position: relative;
-    display: block;
-    width: 24px;
-    height: 24px;
-    cursor: pointer;
-}
-
-.swatch span {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: var(--c);
-    color: #FFFFFF;
-}
-
-.swatch .icon {
-    width: 15px;
-    height: 15px;
-    stroke-width: 2.6;
-    opacity: 0;
-}
-
-.swatch input:checked + span .icon,
-.swatch.has-value .icon {
-    opacity: 1;
-}
-
-.swatch input:checked + span,
-.swatch.has-value span,
-.swatch:hover span {
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c);
-}
-
-.swatch input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-
-.swatch input:focus-visible + span {
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--ink);
-}
-
-/* "Varsayılan" ve "özel renk" seçenekleri */
-.swatch.is-default span {
-    border: 2px solid var(--line-strong);
-    color: var(--ink);
-}
-
-.swatch.is-custom span {
-    background: conic-gradient(#CC2F40, #A16600, #1F8540, #0878B8, #9238C4, #CC2F40);
-}
-
-.swatch.is-custom.has-value span {
-    background: var(--c);
 }
 
 .setting-line {

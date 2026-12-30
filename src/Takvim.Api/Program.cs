@@ -1,6 +1,7 @@
-
 using Npgsql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -33,6 +34,8 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<EventSearchService>();
 builder.Services.AddScoped<ReminderService>();
+builder.Services.AddScoped<AdminUserService>();
+builder.Services.AddScoped<AnnouncementService>();
 
 // PostgreSQL bağlantısı
 var connectionString =
@@ -102,6 +105,9 @@ builder.Services
     {
         options.MapInboundClaims = false;
 
+        // Rol ve hesap durumu her istekte veritabanından yenilenir
+        options.EventsType = typeof(SessionEvents);
+
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -117,16 +123,31 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddScoped<SessionEvents>();
+
+// Açıkça [AllowAnonymous] denmeyen her adres giriş ister
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build());
+
+builder.Services.AddAuthRateLimit(builder.Configuration);
 
 var app = builder.Build();
+
+// İstekler Web uygulamasından geldiği için kullanıcının IP adresi
+// X-Forwarded-For başlığındadır; yalnızca aynı makinedeki Web'e güvenilir.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor
+});
 
 app.UseExceptionHandler();
 
 // OpenAPI
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 
     // Swagger UI: http://localhost:5055/swagger
     app.UseSwaggerUI(options =>
@@ -141,6 +162,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -195,111 +217,8 @@ app.MapGet("/api/health/database", async (
             "Veritabanına bağlanılamadı.",
             statusCode: 503);
     }
-});
+}).AllowAnonymous();
 
-// Admin ve User rollerini oluştur
-
-using (var scope = app.Services.CreateScope())
-{
-    // Güncellenmemiş veritabanıyla açılıp her istekte hata vermek yerine
-    // ne yapılması gerektiğini baştan söyle
-    var pendingMigrations = await scope.ServiceProvider
-        .GetRequiredService<AppDbContext>()
-        .Database.GetPendingMigrationsAsync();
-
-    if (pendingMigrations.Any())
-    {
-        throw new InvalidOperationException(
-            "Veritabanı güncel değil. src/Takvim.Api klasöründe " +
-            "'dotnet ef database update' komutunu çalıştırın. Bekleyenler: " +
-            string.Join(", ", pendingMigrations));
-    }
-
-    var roleManager = scope.ServiceProvider
-        .GetRequiredService<RoleManager<IdentityRole<int>>>();
-
-    var userManager = scope.ServiceProvider
-        .GetRequiredService<UserManager<AppUser>>();
-
-    // Admin ve User rollerini oluştur
-    string[] roles = ["Admin", "User"];
-
-    foreach (var roleName in roles)
-    {
-        if (!await roleManager.RoleExistsAsync(roleName))
-        {
-            var result = await roleManager.CreateAsync(
-                new IdentityRole<int>(roleName));
-
-            if (!result.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    $"Rol oluşturulamadı: {roleName}");
-            }
-        }
-    }
-
-    // Admin hesabını yalnızca geliştirme ortamında oluştur
-    if (app.Environment.IsDevelopment())
-    {
-        var adminEmail =
-            app.Configuration["AdminSeed:Email"];
-
-        var adminPassword =
-            app.Configuration["AdminSeed:Password"];
-
-        if (!string.IsNullOrWhiteSpace(adminEmail) &&
-            !string.IsNullOrWhiteSpace(adminPassword))
-        {
-            var admin = await userManager.FindByEmailAsync(
-                adminEmail);
-
-            // Hesap mevcut değilse yeni Admin oluştur
-            if (admin is null)
-            {
-                admin = new AppUser
-                {
-                    Name = "Takvim+ Yöneticisi",
-                    UserName = adminEmail,
-                    Email = adminEmail,
-                    EmailConfirmed = true
-                };
-
-                var createResult =
-                    await userManager.CreateAsync(
-                        admin, adminPassword);
-
-                if (!createResult.Succeeded)
-                {
-                    throw new InvalidOperationException(
-                        "Admin hesabı oluşturulamadı: " +
-                        string.Join(", ",
-                            createResult.Errors.Select(
-                                x => x.Description)));
-                }
-
-                var roleResult =
-                    await userManager.AddToRoleAsync(
-                        admin, "Admin");
-
-                if (!roleResult.Succeeded)
-                {
-                    throw new InvalidOperationException(
-                        "Admin rolü atanamadı.");
-                }
-            }
-            else
-            {
-                // Mevcut hesabın rolünü otomatik yükseltme
-                if (!await userManager.IsInRoleAsync(
-                    admin, "Admin"))
-                {
-                    throw new InvalidOperationException(
-                        "Admin e-postası farklı bir hesaba ait.");
-                }
-            }
-        }
-    }
-}
+await app.PrepareDatabaseAsync();
 
 app.Run();

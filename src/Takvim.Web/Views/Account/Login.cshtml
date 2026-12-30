@@ -26,6 +26,11 @@
                 </p>
             </div>
 
+            @if (ViewData["Notice"] is string notice)
+            {
+                <div class="auth-notice" role="alert">@notice</div>
+            }
+
             @if (TempData["Success"] != null)
             {
                 <div class="auth-success" role="status">

@@ -9,6 +9,7 @@ namespace Takvim.Api.Services;
 /// <summary>
 /// Kategorileri yönetir. Kullanıcı hazır kategorileri ve kendi
 /// kategorilerini görür, yalnızca kendi kategorilerini değiştirebilir.
+/// Hazır kategorileri (UserId boş) yöneticiler düzenler.
 /// </summary>
 public class CategoryService
 {
@@ -35,7 +36,7 @@ public class CategoryService
         int userId, CategoryRequest request, CancellationToken ct)
     {
         var category = new Category { UserId = userId };
-        await ApplyAsync(category, userId, request, ct);
+        await ApplyAsync(category, Visible(userId), request, ct);
 
         _db.Categories.Add(category);
         await _db.SaveChangesAsync(ct);
@@ -47,7 +48,7 @@ public class CategoryService
         int userId, int id, CategoryRequest request, CancellationToken ct)
     {
         var category = await FindOwnAsync(userId, id, ct);
-        await ApplyAsync(category, userId, request, ct);
+        await ApplyAsync(category, Visible(userId), request, ct);
 
         await _db.SaveChangesAsync(ct);
 
@@ -60,6 +61,60 @@ public class CategoryService
         _db.Categories.Remove(await FindOwnAsync(userId, id, ct));
         await _db.SaveChangesAsync(ct);
     }
+
+    // ---------------------------------------------------------------
+    // Hazır kategoriler (yönetici)
+    // ---------------------------------------------------------------
+
+    public Task<List<CategoryResponse>> ListSharedAsync(CancellationToken ct) =>
+        ProjectShared(Shared().OrderBy(c => c.Id)).ToListAsync(ct);
+
+    public async Task<CategoryResponse> GetSharedAsync(int id, CancellationToken ct) =>
+        await ProjectShared(Shared().Where(c => c.Id == id)).FirstOrDefaultAsync(ct)
+        ?? throw ApiException.NotFound("Kategori bulunamadı.");
+
+    public async Task<CategoryResponse> CreateSharedAsync(
+        CategoryRequest request, CancellationToken ct)
+    {
+        var category = new Category();
+        await ApplyAsync(category, Shared(), request, ct);
+
+        _db.Categories.Add(category);
+        await _db.SaveChangesAsync(ct);
+
+        return await GetSharedAsync(category.Id, ct);
+    }
+
+    public async Task<CategoryResponse> UpdateSharedAsync(
+        int id, CategoryRequest request, CancellationToken ct)
+    {
+        await ApplyAsync(await FindSharedAsync(id, ct), Shared(), request, ct);
+        await _db.SaveChangesAsync(ct);
+
+        return await GetSharedAsync(id, ct);
+    }
+
+    public async Task DeleteSharedAsync(int id, CancellationToken ct)
+    {
+        _db.Categories.Remove(await FindSharedAsync(id, ct));
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private IQueryable<Category> Shared() =>
+        _db.Categories.Where(c => c.UserId == null);
+
+    private async Task<Category> FindSharedAsync(int id, CancellationToken ct) =>
+        await Shared().FirstOrDefaultAsync(c => c.Id == id, ct)
+        ?? throw ApiException.NotFound("Kategori bulunamadı.");
+
+    /// <summary>Etkinlik sayısı bütün kullanıcıların toplamıdır.</summary>
+    private static IQueryable<CategoryResponse> ProjectShared(IQueryable<Category> categories) =>
+        categories.Select(c => new CategoryResponse(
+            c.Id, c.Name, c.ColorHex, true, c.Events.Count(e => e.SeriesId == null)));
+
+    // ---------------------------------------------------------------
+    // Yardımcılar
+    // ---------------------------------------------------------------
 
     private IQueryable<Category> Visible(int userId) =>
         _db.Categories.Where(c => c.UserId == null || c.UserId == userId);
@@ -84,13 +139,15 @@ public class CategoryService
             : category;
     }
 
-    private async Task ApplyAsync(
-        Category category, int userId, CategoryRequest request, CancellationToken ct)
+    /// <param name="siblings">Aynı adın kullanılamayacağı kategoriler.</param>
+    private static async Task ApplyAsync(
+        Category category, IQueryable<Category> siblings,
+        CategoryRequest request, CancellationToken ct)
     {
         var name = request.Name.Trim();
         var foldedName = SearchText.Fold(name);
 
-        if (await Visible(userId).AnyAsync(
+        if (await siblings.AnyAsync(
             c => c.Id != category.Id &&
                 SearchText.Translate(c.Name, SearchText.Letters, SearchText.Replacements)
                     .ToLower() == foldedName, ct))

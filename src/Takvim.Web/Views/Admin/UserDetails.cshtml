@@ -1,0 +1,80 @@
+@using System.Security.Claims
+@model AdminUser
+
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData["Section"] = "Users";
+
+    var isSelf = User.FindFirstValue(ClaimTypes.NameIdentifier) == Model.Id.ToString();
+}
+
+<a class="crumb" asp-action="Users">
+    <svg class="icon"><use href="#i-left" /></svg>
+    Kullanıcılar
+</a>
+
+<header class="user-head">
+    <span class="avatar avatar-lg" aria-hidden="true">@Model.Initials</span>
+    <div>
+        <h1>@Model.Name</h1>
+        <span>@Model.Email</span>
+    </div>
+    <partial name="_UserBadges" />
+</header>
+
+<dl class="panel facts">
+    <div><dt>Kayıt</dt><dd>@Model.CreatedAtUtc.ToDisplay()</dd></div>
+    <div><dt>Son giriş</dt><dd>@(Model.LastLoginAtUtc?.ToDisplay() ?? "Henüz giriş yapmadı")</dd></div>
+    <div><dt>Takvim</dt><dd>@Model.CalendarCount.ToString("N0")</dd></div>
+    <div><dt>Etkinlik</dt><dd>@Model.EventCount.ToString("N0")</dd></div>
+</dl>
+<p class="panel-note">Kişisel gizlilik için etkinliklerin içeriği yöneticilere gösterilmez.</p>
+
+<section class="panel actions">
+    <h2>Hesap işlemleri</h2>
+
+    @if (isSelf)
+    {
+        <p class="panel-empty">Bu senin hesabın. Sistem yöneticisiz kalmasın diye kendi yetkini ve hesabını buradan değiştiremezsin.</p>
+    }
+    else
+    {
+        <form class="action-row" asp-action="SetRole" asp-route-id="@Model.Id" method="post"
+              data-confirm="@(Model.IsAdmin ? "Yönetici yetkisi alınsın mı?" : "Yönetici yapılsın mı?")"
+              data-confirm-text="@(Model.IsAdmin
+                  ? $"{Model.Name} yönetici paneline bir daha giremeyecek. Değişiklik açık oturumlarında da hemen geçerli olur."
+                  : $"{Model.Name} bütün kullanıcıları, hazır kategorileri ve duyuruları yönetebilecek.")"
+              data-confirm-action="@(Model.IsAdmin ? "Yetkiyi al" : "Yönetici yap")"
+              data-confirm-safe="@(Model.IsAdmin ? null : "")">
+            <input type="hidden" name="isAdmin" value="@((!Model.IsAdmin).ToString().ToLowerInvariant())" />
+            <div>
+                <b>Yönetici yetkisi</b>
+                <small>@(Model.IsAdmin ? "Bu kullanıcı yönetici." : "Yöneticiler bu panele erişebilir.")</small>
+            </div>
+            <button type="submit" class="btn btn-outline">@(Model.IsAdmin ? "Yetkiyi al" : "Yönetici yap")</button>
+        </form>
+
+        <form class="action-row" asp-action="SetStatus" asp-route-id="@Model.Id" method="post"
+              data-confirm="@(Model.IsActive ? "Hesap askıya alınsın mı?" : null)"
+              data-confirm-text="@($"{Model.Name} hemen oturumdan çıkarılacak ve giriş yapamayacak. Verileri silinmez.")"
+              data-confirm-action="Askıya al">
+            <input type="hidden" name="isActive" value="@((!Model.IsActive).ToString().ToLowerInvariant())" />
+            <div>
+                <b>Hesap durumu</b>
+                <small>@(Model.IsActive ? "Hesap açık." : "Hesap askıda; kullanıcı giriş yapamıyor.")</small>
+            </div>
+            <button type="submit" class="btn btn-outline">@(Model.IsActive ? "Askıya al" : "Yeniden aç")</button>
+        </form>
+
+        <form class="action-row" asp-action="DeleteUser" asp-route-id="@Model.Id" method="post"
+              data-confirm="Hesap kalıcı olarak silinsin mi?"
+              data-confirm-text="@($"{Model.Name} ({Model.Email}) ile birlikte {Model.CalendarCount} takvimi ve {Model.EventCount} etkinliği silinecek. Bu işlem geri alınamaz.")"
+              data-confirm-action="Kalıcı olarak sil">
+            <div>
+                <b>Hesabı sil</b>
+                <small>Bütün takvim, etkinlik ve kategorileriyle birlikte.</small>
+            </div>
+            <button type="submit" class="btn btn-danger-soft">Sil</button>
+        </form>
+    }
+</section>

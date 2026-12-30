@@ -1,0 +1,94 @@
+@model AdminDashboard
+
+@{
+    ViewData["Title"] = "Yönetici paneli";
+    ViewData["Section"] = "Index";
+
+    var stats = Model.Stats;
+}
+
+<header class="admin-head">
+    <h1>Özet</h1>
+</header>
+
+<div class="stats">
+    <a class="stat" asp-action="Users">
+        <span>Kullanıcı</span>
+        <strong>@stats.Users.ToString("N0")</strong>
+        <small>Son 7 günde @stats.NewUsers yeni</small>
+    </a>
+    <div class="stat">
+        <span>Aktif kullanıcı</span>
+        <strong>@stats.ActiveUsers.ToString("N0")</strong>
+        <small>Son 7 günde giriş yapan</small>
+    </div>
+    <a class="stat" asp-action="Users" asp-route-role="Admin">
+        <span>Yönetici</span>
+        <strong>@stats.Admins.ToString("N0")</strong>
+        <small>Listeyi gör</small>
+    </a>
+    <a class="stat" asp-action="Users" asp-route-status="suspended">
+        <span>Askıdaki hesap</span>
+        <strong>@stats.SuspendedUsers.ToString("N0")</strong>
+        <small>Listeyi gör</small>
+    </a>
+    <div class="stat">
+        <span>Etkinlik</span>
+        <strong>@stats.Events.ToString("N0")</strong>
+        <small>@stats.Calendars.ToString("N0") takvimde</small>
+    </div>
+    <div class="stat">
+        <span>Hatırlatıcı</span>
+        <strong>@stats.Reminders.ToString("N0")</strong>
+        <small>Etkinliklere bağlı</small>
+    </div>
+</div>
+
+<div class="admin-columns">
+    <section class="panel">
+        <header>
+            <h2>Son kaydolanlar</h2>
+            <a asp-action="Users">Tümü</a>
+        </header>
+
+        <ul class="user-list">
+            @foreach (var user in Model.NewestUsers)
+            {
+                <li>
+                    <a asp-action="UserDetails" asp-route-id="@user.Id">
+                        <span class="avatar" aria-hidden="true">@user.Initials</span>
+                        <span class="user-text">
+                            <b>@user.Name</b>
+                            <small>@user.CreatedAtUtc.ToDisplayDay()</small>
+                        </span>
+                        <partial name="_UserBadges" model="user" />
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <section class="panel">
+        <header>
+            <h2>Yayındaki duyurular</h2>
+            <a asp-action="EditAnnouncement">Yeni duyuru</a>
+        </header>
+
+        @if (Model.Announcements.Count == 0)
+        {
+            <p class="panel-empty">Şu anda gösterilen duyuru yok.</p>
+        }
+
+        <ul class="notice-list">
+            @foreach (var item in Model.Announcements)
+            {
+                <li>
+                    <a asp-action="EditAnnouncement" asp-route-id="@item.Id">
+                        <b>@item.Title</b>
+                        <small>@(item.LastDay is { } day ? $"Son gün {day.ToDisplay()}" : "Kaldırılana kadar gösterilir")</small>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+</div>

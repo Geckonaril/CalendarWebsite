@@ -1,7 +1,10 @@
 
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Takvim.Api.Infrastructure;
 using Takvim.Api.Models;
 using Takvim.Api.Services;
 
@@ -35,9 +38,16 @@ public record LoginResponse(
     DateTime ExpiresAtUtc
 );
 
-[ApiController]
+public record CurrentUserResponse(
+    int Id,
+    string Name,
+    string Email,
+    string Role
+);
+
+/// <summary>Kayıt, giriş ve oturumdaki kullanıcının bilgisi.</summary>
 [Route("api/account")]
-public class AccountController : ControllerBase
+public class AccountController : ApiControllerBase
 {
     private readonly UserManager<AppUser> _users;
     private readonly SignInManager<AppUser> _signIn;
@@ -56,7 +66,27 @@ public class AccountController : ControllerBase
         _calendars = calendars;
     }
 
+    /// <summary>
+    /// Oturumdaki kullanıcının güncel bilgisi. Web uygulaması, sayfa
+    /// açılırken rolün değişip değişmediğini buradan öğrenir.
+    /// </summary>
+    [HttpGet("me")]
+    public async Task<ActionResult<CurrentUserResponse>> Me()
+    {
+        var user = (await _users.FindByIdAsync(UserId.ToString()))!;
+
+        return new CurrentUserResponse(
+            user.Id, user.Name, user.Email ?? "",
+            User.IsInRole(Roles.Admin) ? Roles.Admin : Roles.User);
+    }
+
+    /// <summary>Yeni kullanıcı kaydı oluşturur.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimit.Policy)]
     [HttpPost("register")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Register(
         RegisterRequest request, CancellationToken ct)
     {
@@ -81,7 +111,7 @@ public class AccountController : ControllerBase
         }
 
         var roleResult = await _users.AddToRoleAsync(
-            user, "User");
+            user, Roles.User);
 
         if (!roleResult.Succeeded)
         {
@@ -97,47 +127,47 @@ public class AccountController : ControllerBase
         return Ok(new { message = "Kayıt başarılı." });
     }
 
+    /// <summary>Giriş yapar; yanıttaki accessToken diğer isteklerde kullanılır.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimit.Policy)]
     [HttpPost("login")]
     [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Login(
-        LoginRequest request)
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> Login(LoginRequest request)
     {
-        var user = await _users.FindByEmailAsync(
-            request.Email);
+        var user = await _users.FindByEmailAsync(request.Email.Trim());
 
-        if (user is null)
+        // Hesabın var olup olmadığı ve kilitlendiği yanıttan anlaşılmamalıdır
+        if (user is null || !(await _signIn.CheckPasswordSignInAsync(
+            user, request.Password, lockoutOnFailure: true)).Succeeded)
         {
-            return Unauthorized(new
-            {
-                message = "E-posta veya parola hatalı."
-            });
+            return Problem(
+                title: "E-posta veya parola hatalı.",
+                detail: "Art arda beş hatalı denemeden sonra hesap 10 dakika kilitlenir.",
+                statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        var result = await _signIn.CheckPasswordSignInAsync(
-            user, request.Password, lockoutOnFailure: true);
-
-        if (!result.Succeeded)
+        // Yalnızca parolasını bilen kullanıcıya söylenir
+        if (!user.IsActive)
         {
-            return Unauthorized(new
-            {
-                message = "Giriş başarısız. Bilgilerinizi kontrol edin."
-            });
+            return Problem(
+                title: "Hesabın askıya alındı. Yöneticiyle iletişime geç.",
+                statusCode: StatusCodes.Status403Forbidden);
         }
+
+        user.LastLoginAtUtc = DateTime.UtcNow;
+        await _users.UpdateAsync(user);
 
         var roles = await _users.GetRolesAsync(user);
         var token = _tokens.Create(user, roles);
-
-        // Admin rolü varsa öncelikli olarak döndürülür.
-        var primaryRole = roles.Contains("Admin")
-            ? "Admin"
-            : roles.FirstOrDefault() ?? "User";
 
         return Ok(new LoginResponse(
             user.Id,
             user.Name,
             user.Email ?? "",
-            primaryRole,
+            roles.Contains(Roles.Admin) ? Roles.Admin : Roles.User,
             token.Token,
             token.ExpiresAtUtc
         ));

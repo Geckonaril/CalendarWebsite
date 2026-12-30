@@ -1,0 +1,45 @@
+@model AnnouncementForm
+
+@{
+    var isNew = ViewContext.RouteData.Values["id"] is null;
+
+    ViewData["Title"] = isNew ? "Yeni duyuru" : "Duyuruyu düzenle";
+    ViewData["Section"] = "Announcements";
+}
+
+<a class="crumb" asp-action="Announcements" asp-route-id="">
+    <svg class="icon"><use href="#i-left" /></svg>
+    Duyurular
+</a>
+
+<form class="panel admin-form" method="post">
+    <h1>@ViewData["Title"]</h1>
+
+    <div class="field">
+        <label asp-for="Title">Başlık</label>
+        <input asp-for="Title" class="form-control" placeholder="Örn. Planlı bakım" autocomplete="off" />
+        <span asp-validation-for="Title"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="Message">Metin</label>
+        <textarea asp-for="Message" class="form-control" rows="5"></textarea>
+        <span asp-validation-for="Message"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="LastDay">Son gün <small>isteğe bağlı</small></label>
+        <input asp-for="LastDay" class="form-control" />
+        <small>Boş bırakırsan sen kaldırana kadar gösterilir.</small>
+        <span asp-validation-for="LastDay"></span>
+    </div>
+
+    <footer>
+        <a class="btn btn-ghost" asp-action="Announcements" asp-route-id="">Vazgeç</a>
+        <button type="submit" class="btn btn-primary">@(isNew ? "Yayınla" : "Kaydet")</button>
+    </footer>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

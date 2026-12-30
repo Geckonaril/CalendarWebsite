@@ -1,0 +1,64 @@
+@{
+    Layout = "_Layout";
+
+    var section = ViewData["Section"] as string;
+
+    (string Action, string Icon, string Label)[] links =
+    [
+        ("Index", "chart", "Özet"),
+        ("Users", "users", "Kullanıcılar"),
+        ("Categories", "tag", "Hazır kategoriler"),
+        ("Announcements", "megaphone", "Duyurular")
+    ];
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+}
+
+<div class="admin">
+
+    <nav class="admin-nav" aria-label="Yönetici paneli">
+        <a class="admin-back" asp-controller="Home" asp-action="Index">
+            <svg class="icon"><use href="#i-back" /></svg>
+            Takvime dön
+        </a>
+
+        @foreach (var link in links)
+        {
+            <a asp-controller="Admin" asp-action="@link.Action"
+               aria-current="@(section == link.Action ? "page" : null)">
+                <svg class="icon"><use href="#i-@link.Icon" /></svg>
+                @link.Label
+            </a>
+        }
+    </nav>
+
+    <div class="admin-main">
+        @if (TempData["Success"] is string success)
+        {
+            <p class="flash" role="status">
+                <svg class="icon"><use href="#i-check" /></svg>
+                @success
+            </p>
+        }
+
+        @if (TempData["Error"] is string error)
+        {
+            <p class="flash is-error" role="alert">
+                <svg class="icon"><use href="#i-alert" /></svg>
+                @error
+            </p>
+        }
+
+        @RenderBody()
+    </div>
+</div>
+
+<partial name="_ConfirmDialog" />
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+
+    <script type="module" src="~/js/admin.js" asp-append-version="true"></script>
+}

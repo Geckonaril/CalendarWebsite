@@ -1,5 +1,5 @@
 
-using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Takvim.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +20,8 @@ builder.Services
     })
     .AddHttpMessageHandler<ApiTokenHandler>();
 
+builder.Services.AddScoped<AdminApiClient>();
+
 // AJAX istekleri antiforgery token'ı bu başlıkla gönderir
 builder.Services.AddAntiforgery(options =>
 {
@@ -39,9 +41,18 @@ builder.Services
         options.AccessDeniedPath = "/Account/AccessDenied";
 
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+
+        // Rol ve hesap durumu her sayfada API'den yenilenir
+        options.EventsType = typeof(SessionCookieEvents);
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddScoped<SessionCookieEvents>();
+
+// Açıkça [AllowAnonymous] denmeyen her sayfa giriş ister
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build());
 
 var app = builder.Build();
 
@@ -62,7 +73,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
 
 app.MapControllerRoute(
     name: "default",

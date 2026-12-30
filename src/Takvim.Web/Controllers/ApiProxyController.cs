@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Takvim.Web.Controllers;
@@ -12,9 +11,8 @@ namespace Takvim.Web.Controllers;
 /// hiç verilmez. Yalnızca aşağıdaki kaynaklara erişilebilir.
 /// </summary>
 [ApiController]
-[Authorize]
 [AutoValidateAntiforgeryToken]
-[Route("api/{resource:regex(^(events|calendars|categories|holidays|reminders)$)}/{id:int?}")]
+[Route("api/{resource:regex(^(events|calendars|categories|holidays|reminders|announcements)$)}/{id:int?}")]
 [Route("api/events/search")]
 public class ApiProxyController : ControllerBase
 {
@@ -62,12 +60,10 @@ public class ApiProxyController : ControllerBase
 
         using (response)
         {
-            // API token'ı kabul etmiyorsa web oturumunun da anlamı kalmaz
+            // API token'ı kabul etmiyorsa web oturumunun da anlamı kalmaz.
+            // Nedeni yanıttadır; giriş ekranında gösterilir.
             if (response.StatusCode == HttpStatusCode.Unauthorized)
-            {
                 await HttpContext.SignOutAsync("WebCookie");
-                return Unauthorized();
-            }
 
             var body = await response.Content.ReadAsStringAsync(ct);
 

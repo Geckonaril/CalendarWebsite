@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
@@ -102,8 +101,20 @@ public class AccountController : Controller
         return RedirectToAction(nameof(Login));
     }
 
+    /// <param name="reason">Oturum kendiliğinden kapandıysa nedeni.</param>
     [AllowAnonymous, HttpGet]
-    public IActionResult Login() => View(new LoginForm());
+    public IActionResult Login(string? reason)
+    {
+        ViewData["Notice"] = reason switch
+        {
+            "expired" => "Oturumunun süresi doldu. Yeniden giriş yap.",
+            "suspended" => "Hesabın askıya alındığı için oturumun kapatıldı. Yöneticiyle iletişime geç.",
+            "removed" => "Hesabın silindiği için oturumun kapatıldı.",
+            _ => null
+        };
+
+        return View(new LoginForm());
+    }
 
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginForm form, string? returnUrl)
@@ -122,10 +133,9 @@ public class AccountController : Controller
 
             if (!response.IsSuccessStatusCode)
             {
-                ModelState.AddModelError("",
-                    response.StatusCode == HttpStatusCode.Unauthorized
-                        ? "E-posta veya parola hatalı."
-                        : ApiUnavailable);
+                // Hatalı parola, askıya alınmış hesap veya çok fazla deneme
+                var problem = await ApiProblem.ReadAsync(response);
+                ModelState.AddModelError("", problem?.Title ?? ApiUnavailable);
                 return View(form);
             }
 
@@ -171,14 +181,14 @@ public class AccountController : Controller
             : RedirectToAction("Index", "Home");
     }
 
-    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync("WebCookie");
         return RedirectToAction(nameof(Login));
     }
 
-    [HttpGet]
+    [AllowAnonymous, HttpGet]
     public IActionResult AccessDenied() => View();
 
     /// <summary>
@@ -200,6 +210,10 @@ public class AccountController : Controller
                     : errors.EnumerateArray();
 
                 messages.AddRange(items.Select(x => x.GetString()!));
+            }
+            else if (body.TryGetProperty("title", out var title))
+            {
+                messages.Add(title.GetString()!);
             }
         }
         catch (JsonException ex)

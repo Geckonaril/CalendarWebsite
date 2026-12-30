@@ -97,20 +97,7 @@
     </form>
 </dialog>
 
-<dialog class="dialog dialog-sm" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
-    <form method="dialog">
-        <header class="dialog-head">
-            <h2 id="confirmTitle"></h2>
-        </header>
-        <div class="dialog-body">
-            <p id="confirmText"></p>
-        </div>
-        <footer class="dialog-foot">
-            <button type="submit" class="btn btn-ghost" value="cancel">Vazgeç</button>
-            <button type="submit" class="btn btn-danger" value="ok"></button>
-        </footer>
-    </form>
-</dialog>
+<partial name="_ConfirmDialog" />
 
 <dialog class="dialog dialog-sm" id="settingsDialog" aria-labelledby="settingsTitle">
     <form method="dialog">

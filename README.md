@@ -69,6 +69,39 @@ takvimlerine, kategorilerine ve etkinliklerine erişebilir.
 | GET, PUT, DELETE | /api/reminders/{id} | Hatırlatıcıyı getirir, değiştirir (açma/kapatma dahil), siler |
 | GET | /api/holidays?from=&to= | Türkiye'deki resmî tatiller |
 
+| GET | /api/announcements | Kullanıcıya gösterilecek duyurular |
+| GET | /api/account/me | Oturumdaki kullanıcı ve güncel rolü |
+
+### Yönetici uç noktaları
+
+Yalnızca `Admin` rolü erişebilir; diğer kullanıcılar `403`, giriş yapmayanlar
+`401` alır.
+
+| Yöntem | Uç nokta | Açıklama |
+|--------|----------|----------|
+| GET | /api/admin/stats | Kullanıcı ve içerik sayılarının özeti |
+| GET | /api/admin/users?q=&role=&isActive= | Kullanıcıları arar, filtreler ve sayfalar |
+| GET, DELETE | /api/admin/users/{id} | Kullanıcı bilgisi; hesabı bütün verileriyle siler |
+| PUT | /api/admin/users/{id}/role | Yönetici yapar veya yetkisini alır |
+| PUT | /api/admin/users/{id}/status | Hesabı askıya alır veya yeniden açar |
+| GET, POST, PUT, DELETE | /api/admin/categories | Herkesin gördüğü hazır kategoriler |
+| GET, POST, PUT, DELETE | /api/admin/announcements | Duyurular |
+
+### Erişim güvenliği
+
+- Rol ve hesap durumu token'dan değil, her istekte veritabanından okunur. Yetkisi
+  alınan, askıya alınan veya silinen kullanıcının erişimi hemen kesilir.
+- Açıkça `[AllowAnonymous]` denmeyen her adres giriş ister.
+- Giriş ve kayıt istekleri IP adresi başına dakikada 10 ile sınırlıdır
+  (`Auth:AttemptsPerMinute`); aşılınca `429` döner.
+- Yönetici kendi yetkisini alamaz ve hesabını silemez; işlemler sıraya alındığı
+  için sistem yöneticisiz kalmaz.
+- Yöneticiler etkinliklerin içeriğini değil, yalnızca sayısını görür.
+
+İlk yönetici, geliştirme ortamında API açılırken User Secrets'taki
+`AdminSeed:Email` ve `AdminSeed:Password` ile oluşturulur. Sistemde bir yönetici
+varsa bu ayarlar kullanılmaz; sonraki yöneticiler panelden atanır.
+
 ### Tekrarlanan etkinlikler
 
 Tekrar kuralı iCalendar (RFC 5545) RRULE biçimindedir:
@@ -123,7 +156,6 @@ JavaScript API'ye doğrudan değil, token'ı ekleyen `ApiProxyController` üzeri
 
 ## Planlanan Özellikler
 
-- Yönetici paneli
 - Bütünleşik testler ve mobil uyum iyileştirmeleri
 
 
@@ -207,8 +239,18 @@ JavaScript API'ye doğrudan değil, token'ı ekleyen `ApiProxyController` üzeri
 - Aynı saatte başka etkinlik varsa veya tarih geçmişse kullanıcı uyarılır.
 - `AddRelativeReminders` migration'ı oluşturuldu; eski hatırlatıcı kayıtları yeni biçime çevrilir.
 
-### Hafta 7 — Planlanan Geliştirmeler
+### Hafta 7 — Yönetici Paneli ve Erişim Güvenliği
 
-- Yönetici panelinin geliştirilmesi.
-- Kullanıcı ve içerik yönetimi işlemlerinin uygulanması.
-- Rol bazlı erişim güvenliği kontrollerinin tamamlanması.
+- MVC ile yönetici paneli geliştirildi: özet sayılar, kullanıcılar, hazır kategoriler ve duyurular.
+- Kullanıcı yönetimi eklendi: arama, filtreleme, yönetici yapma, askıya alma ve silme.
+- İçerik yönetimi eklendi: herkesin gördüğü hazır kategoriler ve takvimin üstünde görünen duyurular.
+- Rol ve hesap durumu her istekte denetlenir; yetki değişikliği açık oturumlarda hemen geçerli olur.
+- API ve Web, özellikle açılmayan her adresi girişe kapatacak biçimde ayarlandı.
+- Giriş ve kayıt denemeleri sınırlandı; oturum kapanınca nedeni giriş ekranında gösterilir.
+- `AddUserManagement` migration'ı oluşturuldu (hesap durumu, son giriş, `Announcements` tablosu).
+
+### Hafta 8 — Planlanan Geliştirmeler
+
+- Mobil uyumlu arayüz düzenlemeleri.
+- Sistemin bütünleşik testleri.
+- Hata yönetimi, güvenlik ve performans iyileştirmeleri.

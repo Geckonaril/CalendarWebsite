@@ -1,0 +1,49 @@
+@model List<AdminCategory>
+
+@{
+    ViewData["Title"] = "Hazır kategoriler";
+    ViewData["Section"] = "Categories";
+}
+
+<header class="admin-head">
+    <div>
+        <h1>Hazır kategoriler</h1>
+        <p>Bütün kullanıcılar görür. Kişisel kategoriler burada listelenmez.</p>
+    </div>
+    <a class="btn btn-primary" asp-action="EditCategory" asp-route-id="">
+        <svg class="icon"><use href="#i-plus" /></svg>
+        Yeni kategori
+    </a>
+</header>
+
+<div class="panel">
+    @if (Model.Count == 0)
+    {
+        <p class="panel-empty">Hazır kategori yok.</p>
+    }
+
+    <ul class="item-list">
+        @foreach (var item in Model)
+        {
+            <li>
+                <span class="color-dot" style="background: @item.ColorHex"></span>
+                <div>
+                    <b>@item.Name</b>
+                    <small>@item.EventCount.ToString("N0") etkinlikte kullanılıyor</small>
+                </div>
+                <a class="icon-btn" asp-action="EditCategory" asp-route-id="@item.Id"
+                   aria-label="@item.Name kategorisini düzenle" title="Düzenle">
+                    <svg class="icon"><use href="#i-edit" /></svg>
+                </a>
+                <form asp-action="DeleteCategory" asp-route-id="@item.Id" method="post"
+                      data-confirm="Kategori silinsin mi?"
+                      data-confirm-text="@($"\"{item.Name}\" bütün kullanıcılardan kalkacak. {item.EventCount} etkinlik silinmez, kategorisiz kalır.")"
+                      data-confirm-action="Kategoriyi sil">
+                    <button type="submit" class="icon-btn" aria-label="@item.Name kategorisini sil" title="Sil">
+                        <svg class="icon"><use href="#i-trash" /></svg>
+                    </button>
+                </form>
+            </li>
+        }
+    </ul>
+</div>

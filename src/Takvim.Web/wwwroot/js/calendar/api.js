@@ -42,9 +42,12 @@ async function request(method, path, { query, body, keepalive } = {}) {
     }
 
     if (response.status === 401) {
-        // Oturum bitti: girişten sonra aynı görünüme dönülür
-        const returnUrl = encodeURIComponent(location.pathname + location.search);
-        location.href = `/Account/Login?ReturnUrl=${returnUrl}`;
+        // Oturum bitti: nedeni gösterilir, girişten sonra aynı görünüme dönülür
+        const problem = await response.json().catch(() => null);
+        location.href = `/Account/Login?${new URLSearchParams({
+            ReturnUrl: location.pathname + location.search,
+            reason: problem?.reason ?? "expired"
+        })}`;
         return new Promise(() => { });
     }
 
@@ -98,6 +101,9 @@ export const api = {
     reminders: {
         list: (from, to) => request("GET", "reminders", { query: { from, to } }),
         update: (id, body) => request("PUT", `reminders/${id}`, { body })
+    },
+    announcements: {
+        list: () => request("GET", "announcements")
     },
     holidays: {
         list: (from, to) => request("GET", "holidays", { query: { from, to } })

@@ -136,3 +136,31 @@ Content-Type: application/json
 ### Etkinlik sil
 DELETE {{Takvim.Api_HostAddress}}/api/events/1
 Authorization: Bearer {{token}}
+
+### Yönetici: özet sayılar (yönetici hesabının token'ı gerekir)
+GET {{Takvim.Api_HostAddress}}/api/admin/stats
+Authorization: Bearer {{token}}
+
+### Yönetici: kullanıcı ara
+GET {{Takvim.Api_HostAddress}}/api/admin/users?q=ali&isActive=true
+Authorization: Bearer {{token}}
+
+### Yönetici: hesabı askıya al
+PUT {{Takvim.Api_HostAddress}}/api/admin/users/2/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### Yönetici: duyuru yayınla
+POST {{Takvim.Api_HostAddress}}/api/admin/announcements
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Planlı bakım",
+  "message": "Bu gece 02.00'de kısa bir kesinti olacak.",
+  "lastDay": "2027-12-31"
+}

@@ -1,0 +1,111 @@
+@model UserListPage
+
+@{
+    ViewData["Title"] = "Kullanıcılar";
+    ViewData["Section"] = "Users";
+
+    var (filter, users) = Model;
+
+    // Sayfa değişirken arama ve filtreler korunur
+    string? PageUrl(int page) => Url.Action("Users", new
+    {
+        q = filter.Q,
+        role = filter.Role,
+        status = filter.Status,
+        page
+    });
+}
+
+<header class="admin-head">
+    <h1>Kullanıcılar</h1>
+    <span>@users.TotalCount.ToString("N0") kişi</span>
+</header>
+
+<form class="admin-filters" method="get" role="search">
+    <div class="admin-search">
+        <svg class="icon"><use href="#i-search" /></svg>
+        <input type="search" name="q" value="@filter.Q" maxlength="100"
+               placeholder="Ad veya e-posta ara" aria-label="Ad veya e-posta ara" />
+    </div>
+
+    <select class="form-select" name="role" aria-label="Rol" data-auto-submit>
+        <option value="">Bütün roller</option>
+        <option value="Admin" selected="@(filter.Role == "Admin")">Yöneticiler</option>
+        <option value="User" selected="@(filter.Role == "User")">Kullanıcılar</option>
+    </select>
+
+    <select class="form-select" name="status" aria-label="Hesap durumu" data-auto-submit>
+        <option value="">Bütün hesaplar</option>
+        <option value="active" selected="@(filter.Status == "active")">Açık</option>
+        <option value="suspended" selected="@(filter.Status == "suspended")">Askıda</option>
+    </select>
+
+    <button type="submit" class="btn btn-outline">Ara</button>
+
+    @if (!filter.IsEmpty)
+    {
+        <a class="btn btn-ghost" asp-action="Users" asp-all-route-data="@(new Dictionary<string, string>())">Temizle</a>
+    }
+</form>
+
+@if (users.Items.Count == 0)
+{
+    <div class="panel panel-empty">Bu ölçütlere uyan kullanıcı yok.</div>
+}
+else
+{
+    <div class="panel table-panel">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Kullanıcı</th>
+                    <th>Durum</th>
+                    <th>Kayıt</th>
+                    <th>Son giriş</th>
+                    <th class="is-number">Etkinlik</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in users.Items)
+                {
+                    <tr>
+                        <td>
+                            <a class="user-link" asp-action="UserDetails" asp-route-id="@user.Id">
+                                <span class="avatar" aria-hidden="true">@user.Initials</span>
+                                <span class="user-text">
+                                    <b>@user.Name</b>
+                                    <small>@user.Email</small>
+                                </span>
+                            </a>
+                        </td>
+                        <td data-label="Durum">
+                            <partial name="_UserBadges" model="user" />
+                            @if (user is { IsActive: true, IsAdmin: false })
+                            {
+                                <span class="muted">Açık</span>
+                            }
+                        </td>
+                        <td data-label="Kayıt">@user.CreatedAtUtc.ToDisplayDay()</td>
+                        <td data-label="Son giriş">@(user.LastLoginAtUtc?.ToDisplay() ?? "—")</td>
+                        <td data-label="Etkinlik" class="is-number">@user.EventCount.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (users.PageCount > 1)
+    {
+        <nav class="pager" aria-label="Sayfalar">
+            @if (users.Page > 1)
+            {
+                <a class="btn btn-outline" href="@PageUrl(users.Page - 1)" rel="prev">Önceki</a>
+            }
+            <span>@users.Page / @users.PageCount</span>
+            @if (users.Page < users.PageCount)
+            {
+                <a class="btn btn-outline" href="@PageUrl(users.Page + 1)" rel="next">Sonraki</a>
+            }
+        </nav>
+    }
+}

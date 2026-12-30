@@ -1,7 +1,9 @@
 // Takvimde bir şeye tıklayınca açılan balonlar: etkinlik ayrıntısı,
 // günün bütün etkinlikleri, tarihe git ve sağ tık menüsü.
 
-import { closePopover, fill, h, icon, iconButton, openMenu, openPopover } from "./ui.js";
+import {
+    closePopover, fill, h, icon, iconButton, linkify, openMenu, openPopover
+} from "./ui.js";
 import {
     calendarOf, categoryOf, changed, colorOf, eventsOn, holidaysOn, state
 } from "./state.js";
@@ -60,14 +62,6 @@ export function openEventCard(ev, anchor, { onShow } = {}) {
     state.openKey = ev.key;
     changed();
     eventCard.focus({ preventScroll: true });
-}
-
-/** Metindeki web adreslerini bağlantıya çevirir (HTML yorumlanmaz). */
-function linkify(text) {
-    return text.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) =>
-        i % 2 === 1
-            ? h("a", { href: part, target: "_blank", rel: "noopener noreferrer" }, part)
-            : part);
 }
 
 // ---------- Etkinlik işlemleri ----------

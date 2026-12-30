@@ -1,0 +1,16 @@
+@model AdminUser
+
+@if (Model.IsAdmin)
+{
+    <span class="badge-tag is-admin">
+        <svg class="icon"><use href="#i-shield" /></svg>
+        Yönetici
+    </span>
+}
+@if (!Model.IsActive)
+{
+    <span class="badge-tag is-suspended">
+        <svg class="icon"><use href="#i-pause" /></svg>
+        Askıda
+    </span>
+}
