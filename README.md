@@ -7,6 +7,7 @@ Kullanıcılar etkinliklerini gün, hafta, ay, yıl ve ajanda görünümlerinde
 yönetir, arar ve başlamadan önce hatırlatma alır; yöneticiler kullanıcıları ve
 ortak içeriği panelden yönetir. Arayüz ASP.NET Core MVC, veriler ayrı bir REST
 API ve PostgreSQL üzerindedir.
+Ders için haftalık ilerleme videoları drive linki: https://drive.google.com/drive/folders/10QU7FtGmV58vXLwzoMWMJ1iF_kx4gur6
 
 ![Ay görünümü](docs/images/ay.png)
 
