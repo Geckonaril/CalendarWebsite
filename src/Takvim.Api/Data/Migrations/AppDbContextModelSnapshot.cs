@@ -345,7 +345,10 @@ namespace Takvim.Api.Data.Migrations
                     b.HasIndex("SeriesId", "OriginalStartUtc")
                         .IsUnique();
 
-                    b.ToTable("Events");
+                    b.ToTable("Events", t =>
+                        {
+                            t.HasCheckConstraint("CK_Events_EndAfterStart", "\"EndAtUtc\" >= \"StartAtUtc\"");
+                        });
                 });
 
             modelBuilder.Entity("Takvim.Api.Models.Category", b =>
@@ -387,17 +390,23 @@ namespace Takvim.Api.Data.Migrations
                     b.Property<int>("EventId")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("IsSent")
-                        .HasColumnType("boolean");
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
-                    b.Property<DateTime>("RemindAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<int>("MinutesBefore")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EventId");
+                    b.HasIndex("EventId", "MinutesBefore")
+                        .IsUnique();
 
-                    b.ToTable("Reminders");
+                    b.ToTable("Reminders", t =>
+                        {
+                            t.HasCheckConstraint("CK_Reminders_MinutesBefore", "\"MinutesBefore\" BETWEEN -1439 AND 40320");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>

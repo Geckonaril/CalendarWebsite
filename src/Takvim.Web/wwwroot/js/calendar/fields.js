@@ -7,7 +7,7 @@ import {
     addDays, addMinutes, daysBetween, format, fromKey, startOfDay, toKey, toTime
 } from "./dates.js";
 import {
-    DAY_CODES, WORKDAYS, buildRule, dayName, describeNthWeekday, nthWeekdayOf, parseRule
+    DAY_CODES, WORKDAYS, buildRule, dayName, describeNthWeekday, nthWeekdayOf, parseRule, shortestGap
 } from "./recurrence.js";
 
 // ---------- Başlangıç, bitiş ve tüm gün ----------
@@ -71,6 +71,7 @@ export class WhenFields {
         if (value.end < value.start || (value.allDay && +value.end === +value.start)) {
             return "Bitiş, başlangıçtan önce olamaz.";
         }
+        if (daysBetween(value.start, value.end) > 366) return "Etkinlik en fazla bir yıl sürebilir.";
 
         return null;
     }
@@ -261,7 +262,8 @@ export class RepeatFields {
         });
     }
 
-    validate() {
+    /** when: etkinliğin zamanı; süresi iki tekrar arasını aşmamalıdır. */
+    validate(when) {
         const f = this.fields;
         if (f.repeat.value === "none") return null;
 
@@ -282,6 +284,15 @@ export class RepeatFields {
             const until = fromKey(f.until.value);
             if (!until) return "Son tekrar tarihini seç.";
             if (until < startOfDay(this.start)) return "Son tekrar, başlangıçtan önce olamaz.";
+        }
+
+        if (when) {
+            const gap = shortestGap(parseRule(this.read()));
+            const isTooLong = when.allDay
+                ? daysBetween(when.start, when.end) > gap
+                : when.end > addDays(when.start, gap);
+
+            if (isTooLong) return "Etkinlik, bir sonraki tekrarı başlamadan bitmeli.";
         }
 
         return null;

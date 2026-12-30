@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Takvim.Api.Models;
+using Takvim.Api.Services;
 
 namespace Takvim.Api.Data;
 
@@ -21,6 +22,12 @@ public class AppDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Türkçe harf duyarsız arama PostgreSQL'in kendi işleviyle yapılır
+        modelBuilder
+            .HasDbFunction(typeof(SearchText).GetMethod(nameof(SearchText.Translate))!)
+            .HasName("translate")
+            .IsBuiltIn();
 
         // USERS
         modelBuilder.Entity<AppUser>(entity =>
@@ -86,6 +93,9 @@ public class AppDbContext
         // EVENTS
         modelBuilder.Entity<CalendarEvent>(entity =>
         {
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Events_EndAfterStart", "\"EndAtUtc\" >= \"StartAtUtc\""));
+
             entity.HasKey(x => x.Id);
 
             entity.Property(x => x.Title)
@@ -136,12 +146,24 @@ public class AppDbContext
         // REMINDERS
         modelBuilder.Entity<Reminder>(entity =>
         {
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Reminders_MinutesBefore",
+                $"\"MinutesBefore\" BETWEEN {ReminderRules.MinAllDayMinutes} " +
+                $"AND {ReminderRules.MaxMinutes}"));
+
             entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.IsEnabled)
+                .HasDefaultValue(true);
 
             entity.HasOne(x => x.Event)
                 .WithMany(x => x.Reminders)
                 .HasForeignKey(x => x.EventId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Aynı etkinlikte aynı zamana iki hatırlatıcı konamaz
+            entity.HasIndex(x => new { x.EventId, x.MinutesBefore })
+                .IsUnique();
         });
     }
 }

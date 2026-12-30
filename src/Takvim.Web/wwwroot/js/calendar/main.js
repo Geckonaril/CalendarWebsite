@@ -1,9 +1,9 @@
-// Takvim uygulamasının giriş noktası: gezinme, görünüm seçimi,
-// klavye kısayolları ve modüllerin birbirine bağlanması.
+// Takvim uygulamasının giriş noktası: gezinme, görünüm seçimi, arama
+// kutusu, klavye kısayolları ve modüllerin birbirine bağlanması.
 
 import { closePopover, isPopoverOpen, openMenu, runToastAction, toast } from "./ui.js";
 import { applyPrefs, changed, eventByKey, prefs, setPrefs, setRenderer, state } from "./state.js";
-import { loadLists, moveEvent, reloadAll, showRange } from "./data.js";
+import { leaveCalendar, loadLists, moveEvent, onDataChange, reloadAll, showRange } from "./data.js";
 import {
     addDays, addMonths, format, fromKey, isWeekend, startOfDay, toKey, weekNumber
 } from "./dates.js";
@@ -14,15 +14,22 @@ import {
 } from "./cards.js";
 import { initSidebar, renderSidebar } from "./sidebar.js";
 import { editCalendar, editCategory, openSettings, openShortcuts } from "./manage.js";
+import { initNotifier } from "./notifier.js";
 import * as month from "./views/month.js";
 import * as year from "./views/year.js";
 import * as agenda from "./views/agenda.js";
+import * as events from "./views/events.js";
+import * as reminders from "./views/reminders.js";
 import { dayView, toggleAllDay, updateNowLine, weekView } from "./views/timegrid.js";
 
 const stage = document.getElementById("stage");
 const shell = document.getElementById("shell");
 const title = document.getElementById("rangeTitleText");
 const viewMenuButton = document.getElementById("viewMenuBtn");
+const toolbar = document.getElementById("toolbar");
+const searchBar = document.getElementById("searchBar");
+const searchInput = document.getElementById("searchInput");
+const listTitle = document.getElementById("listTitle");
 
 const VIEWS = {
     day: { ...dayView, label: "Gün", step: stepDay },
@@ -31,6 +38,11 @@ const VIEWS = {
     year: { ...year, label: "Yıl", step: (date, n) => addMonths(date, 12 * n) },
     agenda: { ...agenda, label: "Ajanda", step: addMonths }
 };
+
+// Takvimin yerini alan listeler; kendi verilerini kendileri yükler
+const LISTS = { events, reminders };
+
+const currentList = () => LISTS[state.view];
 
 /** Hafta sonu gizliyken gün görünümü de cumartesi ve pazarı atlar. */
 function stepDay(date, n) {
@@ -42,13 +54,18 @@ function stepDay(date, n) {
 // ---------- Gezinme ----------
 
 function navigate({ view = state.view, date = state.date }, { replace = false } = {}) {
+    if (view !== state.view) currentList()?.leave();
+
     state.view = view;
     state.date = startOfDay(date);
-    if (prefs.view !== view) setPrefs({ view });
+    // Listeden dönülünce ve sonraki açılışta son takvim görünümü açılır
+    if (view in VIEWS && prefs.view !== view) setPrefs({ view });
 
-    // Görünüm ve tarih adres satırındadır: yenileme, geri tuşu ve
+    // Görünüm, tarih ve arama adres satırındadır: yenileme, geri tuşu ve
     // bağlantı paylaşma aynı ekranı açar.
-    const url = `?view=${view}&date=${toKey(state.date)}`;
+    const url = currentList()
+        ? `?${currentList().toParams()}`
+        : `?view=${view}&date=${toKey(state.date)}`;
     if (url !== location.search) {
         history[replace ? "replaceState" : "pushState"](null, "", url);
     }
@@ -57,6 +74,12 @@ function navigate({ view = state.view, date = state.date }, { replace = false } 
 }
 
 function refresh() {
+    if (currentList()) {
+        leaveCalendar();
+        currentList().load();
+        return;
+    }
+
     const [from, to] = VIEWS[state.view].range(state.date);
     showRange(from, to);
     changed();
@@ -66,15 +89,36 @@ function readUrl() {
     const params = new URLSearchParams(location.search);
     const view = params.get("view");
 
-    state.view = view in VIEWS ? view : prefs.view in VIEWS ? prefs.view : "month";
+    if (view !== state.view) currentList()?.leave();
+
+    state.view = view in VIEWS || view in LISTS ? view : calendarView();
     state.date = fromKey(params.get("date")) ?? startOfDay(new Date());
+    currentList()?.fromParams(params);
+    searchInput.value = events.getText();
 }
 
+const calendarView = () => (prefs.view in VIEWS ? prefs.view : "month");
+
 const openDay = (day) => navigate({ view: "day", date: day });
+const showInCalendar = (ev) => navigate({ view: calendarView(), date: ev.start });
 
 // ---------- Çizim ----------
 
 function render() {
+    renderToolbar();
+    document.getElementById("progress").hidden = !state.isLoading;
+
+    const error = document.getElementById("stageError");
+    error.hidden = !state.error;
+    error.querySelector("span").textContent = state.error ?? "";
+
+    if (currentList()) {
+        currentList().render(stage);
+        document.title = `${currentList().label} | Takvim+`;
+        renderSidebar([state.date, state.date]);
+        return;
+    }
+
     const view = VIEWS[state.view];
     const [from, to] = view.range(state.date);
     const last = addDays(to, -1);
@@ -91,20 +135,25 @@ function render() {
     title.textContent = titleOf(from, last);
     document.title = `${title.textContent} | Takvim+`;
 
-    viewMenuButton.firstElementChild.textContent = view.label;
-    for (const button of document.querySelectorAll("#viewSwitch [data-view]")) {
-        button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
-    }
-
-    document.getElementById("progress").hidden = !state.isLoading;
-    const error = document.getElementById("stageError");
-    error.hidden = !state.error;
-    error.querySelector("span").textContent = state.error ?? "";
-
     renderSidebar(
         state.view === "day" ? [from, from]
             : state.view === "week" ? [from, last]
                 : [state.date, state.date]);
+}
+
+/** Liste açıkken tarih düğmelerinin yerini arama kutusu veya başlık alır. */
+function renderToolbar() {
+    const list = currentList();
+
+    toolbar.classList.toggle("is-list", Boolean(list));
+    searchBar.hidden = list !== events;
+    listTitle.hidden = list !== reminders;
+    listTitle.textContent = list?.label ?? "";
+
+    viewMenuButton.firstElementChild.textContent = (VIEWS[state.view] ?? VIEWS[calendarView()]).label;
+    for (const button of document.querySelectorAll("#viewSwitch [data-view]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
+    }
 }
 
 const isPhone = matchMedia("(max-width: 640px)");
@@ -152,7 +201,10 @@ stage.addEventListener("click", (e) => {
         const ev = eventByKey(eventEl.dataset.key);
         // Geniş satırlarda balon satırın kenarında değil imlecin yanında açılır
         const isWide = eventEl.offsetWidth > 420 && e.detail > 0;
-        if (ev) openEventCard(ev, isWide ? { x: e.clientX, y: e.clientY } : eventEl);
+        if (ev) {
+            openEventCard(ev, isWide ? { x: e.clientX, y: e.clientY } : eventEl,
+                { onShow: currentList() && (() => showInCalendar(ev)) });
+        }
         return;
     }
 
@@ -172,6 +224,8 @@ stage.addEventListener("contextmenu", (e) => {
 
 // Kaydedilen etkinlik ekrandaki tarihlerin dışındaysa oraya gitmeyi öner
 setOnSaved((ev) => {
+    if (currentList()) return;
+
     const [from, to] = VIEWS[state.view].range(state.date);
     if (ev.end > from && ev.start < to) return;
 
@@ -185,17 +239,37 @@ setOnSaved((ev) => {
 
 const rangeTitle = document.getElementById("rangeTitle");
 
+function step(n) {
+    if (!currentList()) navigate({ date: VIEWS[state.view].step(state.date, n) });
+}
+
 const commands = {
-    today: () => navigate({ date: new Date() }),
-    prev: () => navigate({ date: VIEWS[state.view].step(state.date, -1) }),
-    next: () => navigate({ date: VIEWS[state.view].step(state.date, 1) }),
-    jump: () => openDateJump(rangeTitle, (date) => navigate({ date })),
+    today: () => navigate({ view: currentList() ? calendarView() : state.view, date: new Date() }),
+    prev: () => step(-1),
+    next: () => step(1),
+    jump: () => currentList() || openDateJump(rangeTitle, (date) => navigate({ date })),
+    search: () => {
+        closeSidebarOnSmallScreen();
+        openEvents();
+        renderToolbar(); // kutu görünür olmadan odaklanılamaz
+        searchInput.focus();
+        searchInput.select();
+    },
+    events: () => {
+        closeSidebarOnSmallScreen();
+        openEvents();
+    },
+    reminders: () => {
+        closeSidebarOnSmallScreen();
+        navigate({ view: "reminders" });
+    },
+    "close-list": () => navigate({ view: calendarView() }),
     create: () => {
         // Bugün ekrandaysa bugüne, değilse görünen tarihe eklenir
-        const [from, to] = VIEWS[state.view].range(state.date);
+        const [from, to] = VIEWS[state.view]?.range(state.date) ?? [];
         const now = new Date();
-        const isTodayShown = state.view !== "day" && now >= from && now < to &&
-            !stage.querySelector(".is-compact");
+        const isTodayShown = currentList() || (state.view !== "day" && now >= from && now < to &&
+            !stage.querySelector(".is-compact"));
 
         closeSidebarOnSmallScreen();
         openQuickCreate(defaultSlot(isTodayShown ? now : state.date),
@@ -233,8 +307,53 @@ viewMenuButton.addEventListener("click", () => {
     })));
 });
 
+// ---------- Arama kutusu ----------
+
+/** Etkinliklerim'i boş ölçütlerle açar; zaten açıksa olduğu gibi bırakır. */
+function openEvents() {
+    if (currentList() === events) return;
+
+    events.fromParams(new URLSearchParams());
+    searchInput.value = "";
+    navigate({ view: "events" });
+}
+
+let searchTimer;
+
+searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => events.setQuery({ text: searchInput.value }), 250);
+});
+
+searchInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+
+    e.preventDefault();
+    if (searchInput.value) {
+        searchInput.value = "";
+        events.setQuery({ text: "" });
+    } else {
+        commands["close-list"]();
+    }
+});
+
+searchBar.addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearTimeout(searchTimer);
+    events.setQuery({ text: searchInput.value });
+    searchInput.blur(); // telefonda klavye kapansın
+});
+
+events.setOnQueryChange(() => {
+    clearTimeout(searchTimer);
+    if (searchInput.value.trim() !== events.getText().trim()) searchInput.value = events.getText();
+    // Her tuş vuruşu geri tuşunda ayrı bir adım olmasın
+    navigate({}, { replace: true });
+});
+
 const SHORTCUTS = {
-    t: "today", k: "prev", p: "prev", j: "next", n: "next", g: "jump", c: "create", "?": "shortcuts"
+    t: "today", k: "prev", p: "prev", j: "next", n: "next", g: "jump", c: "create",
+    "/": "search", r: "reminders", "?": "shortcuts"
 };
 const VIEW_KEYS = {
     1: "day", d: "day", 2: "week", w: "week", 3: "month", m: "month",
@@ -306,7 +425,7 @@ isSmallScreen.addEventListener("change", () =>
 
 initSidebar((day) => {
     closeSidebarOnSmallScreen();
-    navigate({ date: day });
+    navigate({ view: currentList() ? calendarView() : state.view, date: day });
 });
 
 // ---------- Başlangıç ----------
@@ -336,6 +455,9 @@ readUrl();
 setRenderer(render);
 setSidebar(!isSmallScreen.matches && prefs.isSidebarOpen);
 navigate({}, { replace: true });
+onDataChange(() => currentList()?.load());
+initNotifier((ev, el) => openEventCard(ev, el ?? { x: innerWidth / 2 - 190, y: 90 },
+    { onShow: () => showInCalendar(ev) }));
 loadLists().catch((error) => {
     state.error = error.message;
     changed();

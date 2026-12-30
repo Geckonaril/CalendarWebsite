@@ -26,6 +26,11 @@ export function renderSidebar(range) {
     shownMonth = key;
     miniCalendar.show(month, range);
 
+    for (const link of document.querySelectorAll(".side-nav [data-command]")) {
+        if (link.dataset.command === state.view) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+    }
+
     fill(calendarList, state.calendars.map(calendarItem), holidayItem());
     fill(categoryList, state.categories.map(categoryItem));
 }

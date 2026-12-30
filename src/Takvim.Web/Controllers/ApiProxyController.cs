@@ -14,7 +14,8 @@ namespace Takvim.Web.Controllers;
 [ApiController]
 [Authorize]
 [AutoValidateAntiforgeryToken]
-[Route("api/{resource:regex(^(events|calendars|categories|holidays)$)}/{id:int?}")]
+[Route("api/{resource:regex(^(events|calendars|categories|holidays|reminders)$)}/{id:int?}")]
+[Route("api/events/search")]
 public class ApiProxyController : ControllerBase
 {
     private readonly IHttpClientFactory _http;
@@ -29,13 +30,11 @@ public class ApiProxyController : ControllerBase
     }
 
     [HttpGet, HttpPost, HttpPut, HttpDelete]
-    public async Task<IActionResult> Forward(
-        string resource, int? id, CancellationToken ct)
+    public async Task<IActionResult> Forward(CancellationToken ct)
     {
-        var path = id is null ? $"/api/{resource}" : $"/api/{resource}/{id}";
-
+        // Yol yukarıdaki kalıplardan birine uyduğu için olduğu gibi iletilebilir
         using var request = new HttpRequestMessage(
-            new HttpMethod(Request.Method), path + Request.QueryString);
+            new HttpMethod(Request.Method), Request.Path + Request.QueryString);
 
         if (Request.ContentLength > 0)
         {

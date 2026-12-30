@@ -1,9 +1,9 @@
 // Ajanda: seçili tarihten itibaren etkinliklerin gün gün listesi.
 
-import { classes, fill, h, icon } from "../ui.js";
+import { fill, h, icon } from "../ui.js";
 import { categoryOf, eventsBetween, eventsOn, holidaysOn, state } from "../state.js";
 import { addDays, daysBetween, format, formatTimes, isSameDay, isToday, startOfDay, toKey } from "../dates.js";
-import { dayFlags, dayNumber, eventProps } from "./parts.js";
+import { eventProps, listDay } from "./parts.js";
 
 const STEP = 60; // tek seferde gösterilen gün sayısı
 
@@ -57,16 +57,10 @@ export function render(stage) {
 const dayRow = (day) => {
     const events = eventsOn(day);
 
-    return h("section", { class: classes("agenda-day", dayFlags(day)), "aria-label": format.full(day) },
-        h("div", { class: "agenda-date" },
-            dayNumber(day),
-            h("div", null,
-                h("strong", null, isToday(day) ? "Bugün" : format.weekday(day)),
-                h("span", null, format.monthYear(day)))),
-        h("div", { class: "agenda-list" },
-            holidaysOn(day).map((x) => h("div", { class: "agenda-holiday" }, x.name)),
-            events.map((ev) => agendaItem(ev, day)),
-            isToday(day) && !events.length && h("div", { class: "agenda-empty" }, "Bugün için plan yok.")));
+    return listDay(day,
+        holidaysOn(day).map((x) => h("div", { class: "agenda-holiday" }, x.name)),
+        events.map((ev) => agendaItem(ev, day)),
+        isToday(day) && !events.length && h("div", { class: "agenda-empty" }, "Bugün için plan yok."));
 };
 
 /** Ajandada ve telefondaki gün listesinde bir etkinlik satırı. */
@@ -80,7 +74,9 @@ export function agendaItem(ev, day) {
         h("span", { class: "dot" }),
         h("time", null, time),
         h("span", { class: "agenda-text" },
-            h("b", null, ev.title, " ", ev.recurrenceRule && icon("repeat")),
+            h("b", null, ev.title, " ",
+                ev.recurrenceRule && icon("repeat"),
+                ev.reminders.some((r) => r.isEnabled) && icon("bell")),
             (ev.location || length > 1) && h("small", null, [
                 length > 1 && `${daysBetween(ev.firstDay, day) + 1}. gün / ${length}`,
                 ev.location

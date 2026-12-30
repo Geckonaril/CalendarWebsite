@@ -10,7 +10,7 @@ import {
 
 // ---------- API ↔ arayüz dönüşümü ----------
 
-function toEvent(dto) {
+export function toEvent(dto) {
     // Tüm gün etkinlikleri saate değil güne bağlıdır; başka bir saat
     // diliminden bakıldığında kaymamaları için tarihleri kullanılır.
     const start = dto.isAllDay ? fromKey(dto.startDate) : new Date(dto.startAtUtc);
@@ -50,7 +50,9 @@ function toRequest(ev, changes = {}) {
         calendarId: v.calendarId ?? null,
         categoryId: v.categoryId ?? null,
         colorHex: v.colorHex ?? null,
-        recurrenceRule: v.recurrenceRule ?? null
+        recurrenceRule: v.recurrenceRule ?? null,
+        // Verilmezse etkinliğin mevcut hatırlatıcıları korunur
+        reminders: changes.reminders ?? null
     };
 }
 
@@ -59,6 +61,20 @@ function toRequest(ev, changes = {}) {
 let loaded = null;    // { from, to } bellekteki aralık
 let visible = null;   // ekranda gereken aralık
 let requestId = 0;
+
+const listeners = [];
+
+/** Etkinlikler değiştiğinde (kaydetme, silme, yenileme) çağrılacak işlev. */
+export const onDataChange = (listener) => listeners.push(listener);
+
+const notifyChange = () => Promise.all(listeners.map((listener) => listener()));
+
+/** Takvim yerine bir liste gösterilirken bellekteki aralık yenilenmez. */
+export function leaveCalendar() {
+    visible = null;
+    requestId++;
+    state.isLoading = false;
+}
 
 /**
  * Verilen günlerin (son gün hariç) etkinliklerini hazırlar. Komşu günler de
@@ -105,7 +121,20 @@ export async function showRange(from, to, force = false) {
     changed();
 }
 
-const reload = () => showRange(visible.from, visible.to, true);
+function reload() {
+    loaded = null;
+    return visible && showRange(visible.from, visible.to);
+}
+
+/** Kaydedilmemiş etkinliğin saatine denk gelen diğer etkinlikler. */
+export async function findConflicts({ start, end }, except) {
+    const isLoaded = loaded && loaded.from <= start && loaded.to >= end;
+    const events = isLoaded ? state.events : (await api.events.list(start, end)).map(toEvent);
+
+    return events.filter((ev) =>
+        !ev.allDay && !ev.isDeleted && ev.start < end && ev.end > start &&
+        ev.key !== except?.key);
+}
 
 export async function loadLists() {
     const [calendars, categories] = await Promise.all([
@@ -123,7 +152,7 @@ export async function reloadAll() {
     await flushDeletes();
 
     try {
-        await Promise.all([loadLists(), reload()]);
+        await Promise.all([loadLists(), reload(), notifyChange()]);
     } catch (error) {
         state.error = error.message;
         changed();
@@ -133,7 +162,7 @@ export async function reloadAll() {
 // ---------- Etkinlik oluşturma ve güncelleme ----------
 
 export async function createEvent(values) {
-    const created = toEvent(await api.events.create(toRequest(values)));
+    const created = toEvent(await api.events.create(toRequest(values, values)));
 
     await reloadAll();
     showUndo("Etkinlik eklendi", () => api.events.remove(created, "all"));
@@ -173,7 +202,8 @@ export async function moveEvent(ev, { start, end, allDay }, scope) {
             ? { ...ev, occurrenceStartUtc: start.toISOString() }
             : saved;
 
-        showUndo(message, () => api.events.update(target, toRequest(ev), scope));
+        const old = { reminders: ev.reminders.map((r) => r.minutesBefore) };
+        showUndo(message, () => api.events.update(target, toRequest(ev, old), scope));
     } catch (error) {
         toast(error.message, { isError: true });
         await reload();
@@ -234,8 +264,8 @@ export function deleteEvent(ev, scope) {
     changed();
 }
 
-function hidePendingDeletes() {
-    for (const ev of state.events) {
+export function hidePendingDeletes() {
+    for (const ev of [...state.events, ...state.results]) {
         ev.isDeleted = [...pendingDeletes].some((job) => job.matches(ev));
     }
 }
@@ -252,7 +282,7 @@ async function sendDelete(job, keepalive) {
     try {
         await api.events.remove(job.ev, job.scope, keepalive);
         state.events = state.events.filter((ev) => !job.matches(ev));
-        await loadLists();
+        await Promise.all([loadLists(), notifyChange()]);
     } catch (error) {
         toast(error.message, { isError: true });
     }

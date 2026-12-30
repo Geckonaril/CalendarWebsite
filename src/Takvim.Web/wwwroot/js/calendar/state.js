@@ -25,6 +25,7 @@ export const state = {
     calendars: [],
     categories: [],
     events: [],
+    results: [],         // "Etkinliklerim" listesindeki etkinlikler
     holidays: new Map(), // "2026-10-29" → [{ name, isHalfDay }]
     draft: null,         // henüz kaydedilmemiş etkinliğin taslağı
     openKey: null,       // ayrıntı balonu açık olan etkinlik
@@ -65,7 +66,10 @@ export const prefs = {
     showHolidays: true,
     dimPast: true,
     isSidebarOpen: true,
-    hiddenCategories: []
+    hiddenCategories: [],
+    notify: true,             // masaüstü bildirimi
+    defaultReminder: 30,      // yeni etkinliğe eklenen hatırlatıcı (dakika); null: yok
+    defaultAllDayReminder: -540
 };
 
 try {
@@ -122,7 +126,8 @@ export const eventsBetween = (firstDay, lastDay) =>
 
 export const eventsOn = (day) => eventsBetween(day, day);
 
-export const eventByKey = (key) => state.events.find((ev) => ev.key === key);
+export const eventByKey = (key) =>
+    [...state.events, ...state.results].find((ev) => ev.key === key);
 
 export const holidaysOn = (day) =>
     prefs.showHolidays ? state.holidays.get(toKey(day)) ?? [] : [];

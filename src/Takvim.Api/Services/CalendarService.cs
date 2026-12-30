@@ -160,9 +160,12 @@ public class CalendarService
         Calendar calendar, CalendarRequest request, CancellationToken ct)
     {
         var name = request.Name.Trim();
+        var foldedName = SearchText.Fold(name);
 
         if (await _db.Calendars.AnyAsync(
-            c => c.UserId == calendar.UserId && c.Id != calendar.Id && c.Name == name, ct))
+            c => c.UserId == calendar.UserId && c.Id != calendar.Id &&
+                SearchText.Translate(c.Name, SearchText.Letters, SearchText.Replacements)
+                    .ToLower() == foldedName, ct))
         {
             throw ApiException.Invalid(
                 nameof(request.Name), "Bu adda bir takvimin zaten var.");

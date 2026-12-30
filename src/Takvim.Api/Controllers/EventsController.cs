@@ -12,10 +12,12 @@ namespace Takvim.Api.Controllers;
 public class EventsController : ApiControllerBase
 {
     private readonly EventService _events;
+    private readonly EventSearchService _search;
 
-    public EventsController(EventService events)
+    public EventsController(EventService events, EventSearchService search)
     {
         _events = events;
+        _search = search;
     }
 
     /// <summary>Etkinlikleri listeler.</summary>
@@ -31,6 +33,17 @@ public class EventsController : ApiControllerBase
     public async Task<ActionResult<List<EventResponse>>> GetAll(
         DateTime? from, DateTime? to, CancellationToken ct) =>
         await _events.ListAsync(UserId, from, to, ct);
+
+    /// <summary>Etkinliklerde arar ve filtreler.</summary>
+    /// <remarks>
+    /// Yaklaşan etkinlikler yakından uzağa, geçmiş etkinlikler yeniden eskiye
+    /// sıralanır. Her seri bir kez, en yakın tekrarıyla döner.
+    /// </remarks>
+    [HttpGet("search")]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<EventSearchResponse>> Search(
+        [FromQuery] EventSearchRequest request, CancellationToken ct) =>
+        await _search.SearchAsync(UserId, request, ct);
 
     /// <summary>Tek bir etkinliği getirir.</summary>
     [HttpGet("{id:int}")]

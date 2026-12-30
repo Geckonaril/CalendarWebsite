@@ -1,4 +1,4 @@
-@* Takvim ve kategori yönetimi, görünüm ayarları, kısayollar ve onay pencereleri *@
+@* Takvim ve kategori yönetimi, ayarlar, kısayollar ve onay pencereleri *@
 
 <dialog class="dialog dialog-sm" id="calendarDialog" aria-labelledby="calendarDialogTitle">
     <form novalidate>
@@ -115,7 +115,7 @@
 <dialog class="dialog dialog-sm" id="settingsDialog" aria-labelledby="settingsTitle">
     <form method="dialog">
         <header class="dialog-head">
-            <h2 id="settingsTitle">Görünüm ayarları</h2>
+            <h2 id="settingsTitle">Ayarlar</h2>
             <button type="submit" class="icon-btn" aria-label="Kapat">
                 <svg class="icon"><use href="#i-close" /></svg>
             </button>
@@ -159,6 +159,24 @@
                 </select>
             </label>
 
+            <label class="setting-line">
+                Varsayılan hatırlatıcı
+                <select class="form-select" name="defaultReminder"></select>
+            </label>
+
+            <label class="setting-line">
+                Tüm gün hatırlatıcısı
+                <select class="form-select" name="defaultAllDayReminder"></select>
+            </label>
+
+            <div class="setting-line">
+                <label class="switch">
+                    <input type="checkbox" role="switch" name="notify" />
+                    <span>Masaüstü bildirimleri <small data-notify-note></small></span>
+                </label>
+                <button type="button" class="btn btn-outline" data-test-notification hidden>Dene</button>
+            </div>
+
             <label class="switch"><input type="checkbox" role="switch" name="showWeekends" /> Hafta sonlarını göster</label>
             <label class="switch"><input type="checkbox" role="switch" name="showWeekNumbers" /> Hafta numaralarını göster</label>
             <label class="switch"><input type="checkbox" role="switch" name="dimPast" /> Geçmiş etkinlikleri soluklaştır</label>
@@ -181,6 +199,8 @@
             <dl class="shortcuts">
                 <div><dt>Yeni etkinlik</dt><dd><kbd>C</kbd></dd></div>
                 <div><dt>Bugün</dt><dd><kbd>T</kbd></dd></div>
+                <div><dt>Etkinliklerde ara</dt><dd><kbd>/</kbd></dd></div>
+                <div><dt>Hatırlatıcılar</dt><dd><kbd>R</kbd></dd></div>
                 <div><dt>Tarihe git</dt><dd><kbd>G</kbd></dd></div>
                 <div><dt>Önceki / sonraki</dt><dd><kbd>K</kbd> <kbd>J</kbd></dd></div>
                 <div><dt>Gün görünümü</dt><dd><kbd>1</kbd> <kbd>D</kbd></dd></div>

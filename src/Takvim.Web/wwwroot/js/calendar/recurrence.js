@@ -56,6 +56,17 @@ export function nthWeekdayOf(date) {
     };
 }
 
+/** Art arda iki tekrar arasındaki en az gün sayısı. */
+export function shortestGap({ frequency, interval, days }) {
+    if (frequency === "DAILY") return interval;
+    if (frequency === "MONTHLY") return 28 * interval;
+    if (frequency === "YEARLY") return 365 * interval;
+
+    // Haftanın son gününden sıradaki haftanın ilk gününe de bakılır
+    const week = days.map((day) => (DAY_CODES.indexOf(day) + 6) % 7).sort((a, b) => a - b);
+    return Math.min(...week.map((day, i) => (week[i + 1] ?? week[0] + 7 * interval) - day));
+}
+
 const ORDINALS = { 1: "ilk", 2: "ikinci", 3: "üçüncü", 4: "dördüncü", 5: "beşinci", "-1": "son" };
 const EVERY = { DAILY: "Her gün", WEEKLY: "Her hafta", MONTHLY: "Her ay", YEARLY: "Her yıl" };
 const PER = { DAILY: "günde", WEEKLY: "haftada", MONTHLY: "ayda", YEARLY: "yılda" };

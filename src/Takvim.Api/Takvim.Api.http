@@ -20,6 +20,37 @@ Content-Type: application/json
 GET {{Takvim.Api_HostAddress}}/api/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z
 Authorization: Bearer {{token}}
 
+### Etkinliklerde ara ("ogrenci", "Öğrenci" kaydını da bulur)
+GET {{Takvim.Api_HostAddress}}/api/events/search?q=ogrenci&hasReminder=true
+Authorization: Bearer {{token}}
+
+### Geçmiş etkinlikler, ikinci sayfa
+GET {{Takvim.Api_HostAddress}}/api/events/search?period=Past&page=2&pageSize=10
+Authorization: Bearer {{token}}
+
+### Önümüzdeki 30 günün hatırlatmaları
+GET {{Takvim.Api_HostAddress}}/api/reminders
+Authorization: Bearer {{token}}
+
+### Etkinliğe hatırlatıcı ekle (1 saat önce)
+POST {{Takvim.Api_HostAddress}}/api/events/1/reminders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "minutesBefore": 60
+}
+
+### Hatırlatıcıyı kapat
+PUT {{Takvim.Api_HostAddress}}/api/reminders/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "minutesBefore": 60,
+  "isEnabled": false
+}
+
 ### Takvimleri listele
 GET {{Takvim.Api_HostAddress}}/api/calendars
 Authorization: Bearer {{token}}

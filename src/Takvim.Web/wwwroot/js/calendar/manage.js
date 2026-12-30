@@ -4,6 +4,8 @@ import { colorPicker, confirm, h, openDialog, showErrors, submitForm, toast } fr
 import { api } from "./api.js";
 import { DEFAULT_COLOR, PALETTE, prefs, setPrefs, state } from "./state.js";
 import { loadLists, reloadAll } from "./data.js";
+import { fillReminderSelect } from "./reminders.js";
+import { canNotify, enableNotifications, permission, sendTestNotification } from "./notifier.js";
 
 /** Listede en az kullanılan renk; yeni takvimler kendiliğinden ayrışır. */
 const nextColor = (items) => {
@@ -168,10 +170,28 @@ export async function removeCategory(category) {
     }
 }
 
-// ---------- Görünüm ayarları ----------
+// ---------- Ayarlar ----------
 
 const settingsDialog = document.getElementById("settingsDialog");
 const settingsForm = settingsDialog.querySelector("form");
+const testButton = settingsForm.querySelector("[data-test-notification]");
+const notifyNote = settingsForm.querySelector("[data-notify-note]");
+
+fillReminderSelect(settingsForm.elements.defaultReminder, false);
+fillReminderSelect(settingsForm.elements.defaultAllDayReminder, true);
+
+function updateNotifyFields() {
+    const status = permission();
+
+    settingsForm.elements.notify.checked = canNotify();
+    settingsForm.elements.notify.disabled = status === "denied" || status === "unsupported";
+    testButton.hidden = !canNotify();
+    notifyNote.textContent = status === "denied" ? "Tarayıcı bu sitenin bildirimlerini engelliyor."
+        : status === "unsupported" ? "Bu tarayıcı masaüstü bildirimi göstermiyor."
+            : "Takvim+ bir sekmede açıkken çalışır.";
+}
+
+testButton.addEventListener("click", sendTestNotification);
 
 export function openSettings() {
     for (const input of settingsForm.querySelectorAll("[name]")) {
@@ -179,19 +199,27 @@ export function openSettings() {
 
         if (input.type === "radio") input.checked = input.value === value;
         else if (input.type === "checkbox") input.checked = value;
-        else input.value = value;
+        else input.value = value ?? "none";
     }
 
+    updateNotifyFields();
     openDialog(settingsDialog);
 }
 
 // Ayarlar seçildiği anda uygulanır; arkadaki takvimde sonucu görünür
-settingsForm.addEventListener("change", ({ target }) => {
+settingsForm.addEventListener("change", async ({ target }) => {
+    // Bildirimi açmak tarayıcının iznini de gerektirir
+    if (target.name === "notify" && target.checked) {
+        await enableNotifications();
+        return updateNotifyFields();
+    }
+
     const value = target.type === "checkbox" ? target.checked
-        : target.tagName === "SELECT" ? Number(target.value)
-            : target.value;
+        : target.tagName !== "SELECT" ? target.value
+            : target.value === "none" ? null : Number(target.value);
 
     setPrefs({ [target.name]: value });
+    if (target.name === "notify") updateNotifyFields();
 });
 
 export const openShortcuts = () =>

@@ -19,22 +19,21 @@ dersi için geliştirilen takvim yönetim sistemi.
 
 ## Geliştirme Ortamı
 
-- Windows 11
-- WSL 2 / Ubuntu
+- Windows 11 (WSL 2 / Ubuntu üzerinde de çalışır)
 - .NET 10 SDK
 - PostgreSQL 18
 
 ## Çalıştırma
 
-Web uygulaması:
+Komutlar deponun ana klasöründe, iki ayrı terminalde çalıştırılır.
 
-cd src/Takvim.Web
-dotnet run
+API uygulaması (http://localhost:5055):
 
-API uygulaması:
+    dotnet run --project src/Takvim.Api --launch-profile http
 
-cd src/Takvim.Api
-dotnet run
+Web uygulaması (http://localhost:5129):
+
+    dotnet run --project src/Takvim.Web --launch-profile http
 
 ## Veritabanı
 
@@ -45,8 +44,7 @@ Bağlantı bilgileri .NET User Secrets ile saklanır.
 Yeni bir migration geldiğinde veritabanı güncellenmelidir; güncellenmezse
 API açılışta bunu söyleyerek durur:
 
-    cd src/Takvim.Api
-    dotnet ef database update
+    dotnet ef database update --project src/Takvim.Api
 
 ## REST API
 
@@ -56,6 +54,7 @@ takvimlerine, kategorilerine ve etkinliklerine erişebilir.
 | Yöntem | Uç nokta | Açıklama |
 |--------|----------|----------|
 | GET | /api/events?from=&to= | Etkinlikleri listeler; aralık verilirse tekrarlar tek tek açılır |
+| GET | /api/events/search | Etkinliklerde arar, filtreler ve sayfalar |
 | GET | /api/events/{id} | Tek etkinlik |
 | POST | /api/events | Etkinlik oluşturur (takvim verilmezse varsayılan takvime eklenir) |
 | PUT | /api/events/{id}?scope=&occurrence= | Etkinliği günceller |
@@ -65,6 +64,9 @@ takvimlerine, kategorilerine ve etkinliklerine erişebilir.
 | DELETE | /api/calendars/{id}?moveTo= | Takvimi siler; istenirse etkinlikleri başka takvime taşır |
 | GET, POST | /api/categories | Hazır ve kişisel kategorileri listeler, kategori oluşturur |
 | GET, PUT, DELETE | /api/categories/{id} | Kişisel kategoriyi yönetir (hazır kategoriler salt okunurdur) |
+| GET | /api/reminders?from=&to= | Aralıkta gerçekleşecek hatırlatmaları kesin zamanlarıyla listeler |
+| GET, POST | /api/events/{id}/reminders | Etkinliğin hatırlatıcılarını listeler, hatırlatıcı ekler |
+| GET, PUT, DELETE | /api/reminders/{id} | Hatırlatıcıyı getirir, değiştirir (açma/kapatma dahil), siler |
 | GET | /api/holidays?from=&to= | Türkiye'deki resmî tatiller |
 
 ### Tekrarlanan etkinlikler
@@ -78,6 +80,28 @@ Tekrar kuralı iCalendar (RFC 5545) RRULE biçimindedir:
 Güncelleme ve silmede `scope` değişikliğin kapsamını belirler: `This`
 (yalnızca bu etkinlik), `Following` (bu ve sonrakiler) veya `All` (tümü).
 `occurrence`, listeden gelen `occurrenceStartUtc` değeridir.
+
+### Arama ve filtreleme
+
+    /api/events/search?q=ogrenci&calendarId=1&calendarId=2&hasReminder=true&period=Upcoming
+
+`q` başlık, konum, açıklama ve kategori adında aranır; kelimelerin hepsi
+geçmelidir. Türkçe karakter ve büyük/küçük harf fark etmez: "ogrenci",
+"Öğrenci" kaydını bulur. Diğer ölçütler: `categoryId`, `from`, `to`,
+`isRecurring`, `page`, `pageSize`. `period=Past` geçmiş etkinlikleri verir.
+Her seri bir kez, en yakın tekrarıyla döner.
+
+### Hatırlatıcılar
+
+Hatırlatıcının zamanı "başlangıçtan kaç dakika önce" olarak tutulur; bu yüzden
+serinin her tekrarında geçerlidir ve etkinlik taşınınca doğru kalır. Etkinlik
+kaydedilirken aynı istekte de gönderilebilir:
+
+    "reminders": [10, 1440]      10 dakika ve 1 gün önce
+    "reminders": [-540, 900]     tüm gün etkinliğinde aynı gün 09.00 ve 1 gün önce 09.00
+
+Bildirimleri tarayıcı gösterir; harici bir servis kullanılmadığı için Takvim+'ın
+bir sekmede açık olması gerekir.
 
 ### Swagger ile test
 
@@ -99,9 +123,8 @@ JavaScript API'ye doğrudan değil, token'ı ekleyen `ApiProxyController` üzeri
 
 ## Planlanan Özellikler
 
-- Etkinlik arama ve filtreleme
-- Hatırlatıcı yönetimi
 - Yönetici paneli
+- Bütünleşik testler ve mobil uyum iyileştirmeleri
 
 
 ## Haftalık Geliştirme Süreci
@@ -174,8 +197,18 @@ JavaScript API'ye doğrudan değil, token'ı ekleyen `ApiProxyController` üzeri
 - Koyu tema, görünüm ayarları, klavye kısayolları ve telefon düzeni eklendi.
 - `AddCalendarManagementAndRecurrence` migration'ı oluşturuldu.
 
-### Hafta 6 — Planlanan Geliştirmeler
+### Hafta 6 — Arama, Hatırlatıcılar ve Veri Doğrulama
 
-- Etkinlik arama ve filtreleme özelliklerinin geliştirilmesi.
-- Hatırlatıcı yönetimi işlemlerinin uygulanması.
-- Veri doğrulama kontrollerinin geliştirilmesi.
+- "Etkinliklerim" ekranı eklendi: kullanıcının bütün etkinlikleri yaklaşan ve geçmiş olarak listelenir.
+- Türkçe karaktere duyarsız arama; tarih, takvim, kategori, hatırlatıcı ve tekrar filtreleri geliştirildi.
+- Hatırlatıcı yönetimi eklendi: hazır ve özel zamanlar, açma/kapatma, "Hatırlatıcılar" ekranı.
+- Zamanı gelen etkinlikler için sayfa içi kart ve masaüstü bildirimi, 10 dakika erteleme eklendi.
+- Veri doğrulama formda, API'de ve veritabanında (CHECK kısıtları) uygulandı; bütün mesajlar Türkçeleştirildi.
+- Aynı saatte başka etkinlik varsa veya tarih geçmişse kullanıcı uyarılır.
+- `AddRelativeReminders` migration'ı oluşturuldu; eski hatırlatıcı kayıtları yeni biçime çevrilir.
+
+### Hafta 7 — Planlanan Geliştirmeler
+
+- Yönetici panelinin geliştirilmesi.
+- Kullanıcı ve içerik yönetimi işlemlerinin uygulanması.
+- Rol bazlı erişim güvenliği kontrollerinin tamamlanması.

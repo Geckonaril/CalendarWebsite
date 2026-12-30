@@ -13,7 +13,11 @@ using Takvim.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Controller ve OpenAPI
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers(options =>
+        options.ModelBindingMessageProvider.UseTurkish())
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = TurkishValidation.CreateResponse);
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
@@ -27,6 +31,8 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<EventService>();
+builder.Services.AddScoped<EventSearchService>();
+builder.Services.AddScoped<ReminderService>();
 
 // PostgreSQL bağlantısı
 var connectionString =

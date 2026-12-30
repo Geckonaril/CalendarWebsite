@@ -243,6 +243,20 @@ public sealed partial record RecurrenceRule
         }
     }
 
+    /// <summary>Art arda iki tekrar arasındaki en az gün sayısı.</summary>
+    public int ShortestGapDays => Frequency switch
+    {
+        RecurrenceFrequency.Daily => Interval,
+        RecurrenceFrequency.Weekly => DaysOfWeek
+            .Select(MondayIndex)
+            .Zip(DaysOfWeek.Skip(1).Select(MondayIndex), (day, next) => next - day)
+            // Haftanın son gününden, sıradaki haftanın ilk gününe
+            .Append(7 * Interval - MondayIndex(DaysOfWeek[^1]) + MondayIndex(DaysOfWeek[0]))
+            .Min(),
+        RecurrenceFrequency.Monthly => 28 * Interval,
+        _ => 365 * Interval
+    };
+
     /// <summary>Seri başka bir güne taşındığında kuralı yeni güne uyarlar.</summary>
     public RecurrenceRule MoveBy(int days, DateOnly newStart)
     {

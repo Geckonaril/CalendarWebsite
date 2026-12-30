@@ -7,6 +7,7 @@ import {
 } from "./state.js";
 import { format, formatWhen, isToday } from "./dates.js";
 import { describeRule } from "./recurrence.js";
+import { describeReminders } from "./reminders.js";
 import { deleteEvent, setEventColor } from "./data.js";
 import { askScope, openEditor } from "./editor.js";
 import { MiniCalendar } from "./mini-calendar.js";
@@ -19,7 +20,8 @@ const card = (className, label) =>
 
 const eventCard = card("event-card", "Etkinlik ayrıntısı");
 
-export function openEventCard(ev, anchor) {
+/** onShow verilirse kartta "Takvimde göster" düğmesi bulunur. */
+export function openEventCard(ev, anchor, { onShow } = {}) {
     const calendar = calendarOf(ev.calendarId);
     const category = categoryOf(ev.categoryId);
 
@@ -28,6 +30,7 @@ export function openEventCard(ev, anchor) {
 
     fill(eventCard,
         h("div", { class: "popover-actions" },
+            onShow && iconButton("today", "Takvimde göster", () => { closePopover(); onShow(); }),
             iconButton("edit", "Düzenle (E)", () => editEvent(ev)),
             iconButton("copy", "Çoğalt", () => duplicateEvent(ev)),
             iconButton("trash", "Sil (Delete)", () => removeEvent(ev)),
@@ -40,6 +43,7 @@ export function openEventCard(ev, anchor) {
         row("clock", formatWhen(ev),
             ev.recurrenceRule && h("small", null, describeRule(ev.recurrenceRule, ev.start))),
 
+        ev.reminders.length > 0 && row("bell", describeReminders(ev)),
         ev.location && row("pin", ev.location),
         ev.description && row("text", h("p", null, linkify(ev.description))),
         category && row("tag", h("span", { class: "tag", style: { "--c": category.colorHex } }, category.name)),
@@ -77,8 +81,8 @@ function duplicateEvent(ev) {
     closePopover();
 
     // Yeni kayıt olarak açılır; seriye bağlılığı ve tekrarı taşınmaz
-    const { title, description, location, start, end, allDay, calendarId, categoryId, colorHex } = ev;
-    openEditor({ title, description, location, start, end, allDay, calendarId, categoryId, colorHex });
+    const { title, description, location, start, end, allDay, calendarId, categoryId, colorHex, reminders } = ev;
+    openEditor({ title, description, location, start, end, allDay, calendarId, categoryId, colorHex, reminders });
 }
 
 export async function removeEvent(ev) {

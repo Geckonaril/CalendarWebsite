@@ -8,14 +8,22 @@ using Takvim.Api.Services;
 namespace Takvim.Api.Controllers;
 
 public record RegisterRequest(
-    [Required, StringLength(100)] string Name,
-    [Required, EmailAddress] string Email,
-    [Required] string Password
+    [Required(ErrorMessage = "Ad soyad zorunludur."),
+     StringLength(100, ErrorMessage = "Ad soyad en fazla 100 karakter olabilir.")]
+    string Name,
+    [Required(ErrorMessage = "E-posta adresi zorunludur."),
+     EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi yaz.")]
+    string Email,
+    [Required(ErrorMessage = "Parola zorunludur.")]
+    string Password
 );
 
 public record LoginRequest(
-    [Required, EmailAddress] string Email,
-    [Required] string Password
+    [Required(ErrorMessage = "E-posta adresi zorunludur."),
+     EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi yaz.")]
+    string Email,
+    [Required(ErrorMessage = "Parola zorunludur.")]
+    string Password
 );
 
 public record LoginResponse(

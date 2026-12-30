@@ -29,6 +29,7 @@ public class EventRequest : IValidatableObject
 {
     private static readonly DateTime MinDate = new(1900, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime MaxDate = new(2200, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly TimeSpan MaxLength = TimeSpan.FromDays(366);
 
     [Required(ErrorMessage = "Başlık zorunludur.")]
     [StringLength(200, ErrorMessage = "Başlık en fazla 200 karakter olabilir.")]
@@ -77,6 +78,13 @@ public class EventRequest : IValidatableObject
     [StringLength(200, ErrorMessage = "Tekrar kuralı en fazla 200 karakter olabilir.")]
     public string? RecurrenceRule { get; set; }
 
+    /// <summary>
+    /// Başlangıçtan kaç dakika önce hatırlatılacağı, ör. [10, 1440] (en fazla
+    /// beş). Tüm gün etkinliklerinde 00.00'a göredir: -540 aynı gün 09.00'dır.
+    /// Gönderilmezse güncellenen etkinliğin hatırlatıcıları değişmez.
+    /// </summary>
+    public List<int>? Reminders { get; set; }
+
     public IEnumerable<ValidationResult> Validate(
         ValidationContext validationContext)
     {
@@ -101,6 +109,13 @@ public class EventRequest : IValidatableObject
                 [nameof(EndAtUtc)]);
         }
 
+        if (EndAtUtc - StartAtUtc > MaxLength)
+        {
+            yield return new ValidationResult(
+                "Etkinlik en fazla bir yıl sürebilir.",
+                [nameof(EndAtUtc)]);
+        }
+
         if (!string.IsNullOrEmpty(TimeZoneId) && !TimeZones.IsKnown(TimeZoneId))
         {
             yield return new ValidationResult(
@@ -115,6 +130,29 @@ public class EventRequest : IValidatableObject
                 error,
                 [nameof(RecurrenceRule)]);
         }
+
+        if (FindReminderError() is { } reminderError)
+        {
+            yield return new ValidationResult(
+                reminderError,
+                [nameof(Reminders)]);
+        }
+    }
+
+    private string? FindReminderError()
+    {
+        if (Reminders is null)
+            return null;
+
+        if (Reminders.Count > ReminderRules.MaxPerEvent)
+            return $"Bir etkinliğe en fazla {ReminderRules.MaxPerEvent} hatırlatıcı eklenebilir.";
+
+        if (Reminders.Distinct().Count() < Reminders.Count)
+            return "Aynı zamana iki hatırlatıcı eklenemez.";
+
+        return Reminders
+            .Select(x => ReminderRules.FindError(x, IsAllDay))
+            .FirstOrDefault(x => x is not null);
     }
 }
 
@@ -173,4 +211,7 @@ public record EventResponse
     /// silerken "occurrence" parametresi olarak geri gönderilir.
     /// </summary>
     public DateTime? OccurrenceStartUtc { get; init; }
+
+    /// <summary>Yakından uzağa doğru etkinliğin hatırlatıcıları.</summary>
+    public required List<ReminderResponse> Reminders { get; init; }
 }

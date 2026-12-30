@@ -14,8 +14,10 @@ async function request(method, path, { query, body, keepalive } = {}) {
     const url = new URL(`/api/${path}`, location.origin);
 
     for (const [key, value] of Object.entries(query ?? {})) {
-        if (value != null) {
-            url.searchParams.set(key, value instanceof Date ? value.toISOString() : value);
+        // Diziler aynı adla birden çok kez yazılır: calendarId=1&calendarId=2
+        for (const item of [value].flat()) {
+            if (item == null) continue;
+            url.searchParams.append(key, item instanceof Date ? item.toISOString() : item);
         }
     }
 
@@ -74,6 +76,7 @@ const occurrenceQuery = (ev, scope) =>
 export const api = {
     events: {
         list: (from, to) => request("GET", "events", { query: { from, to } }),
+        search: (query) => request("GET", "events/search", { query }),
         create: (body) => request("POST", "events", { body }),
         update: (ev, body, scope) =>
             request("PUT", `events/${ev.id}`, { body, query: occurrenceQuery(ev, scope) }),
@@ -91,6 +94,10 @@ export const api = {
         create: (body) => request("POST", "categories", { body }),
         update: (id, body) => request("PUT", `categories/${id}`, { body }),
         remove: (id) => request("DELETE", `categories/${id}`)
+    },
+    reminders: {
+        list: (from, to) => request("GET", "reminders", { query: { from, to } }),
+        update: (id, body) => request("PUT", `reminders/${id}`, { body })
     },
     holidays: {
         list: (from, to) => request("GET", "holidays", { query: { from, to } })

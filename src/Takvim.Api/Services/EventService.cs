@@ -36,7 +36,7 @@ public class EventService
     public async Task<List<EventResponse>> ListAsync(
         int userId, DateTime? from, DateTime? to, CancellationToken ct)
     {
-        var events = ReadableEvents(userId);
+        var events = _db.Events.ReadableBy(userId);
 
         if (from is null && to is null)
         {
@@ -45,43 +45,20 @@ public class EventService
                 .ThenBy(e => e.Id)
                 .ToListAsync(ct);
 
-            return all.ConvertAll(e => ToResponse(e));
+            return all.ConvertAll(e => e.ToResponse());
         }
 
-        var (rangeStart, rangeEnd) = GetRange(from, to);
+        var (rangeStart, rangeEnd) = EventQueries.ReadRange(
+            from, to, defaultDays: 365, MaxRangeDays,
+            "Tek istekte en fazla üç yıllık aralık listelenebilir.");
 
-        // Bitiş hariç tutulur: 10.00'da biten etkinlik 10.00'da başlayan
-        // aralıkta görünmez. Süresiz etkinlikler başlangıçlarına göre alınır.
-        var single = await events
-            .Where(e => e.RecurrenceRule == null &&
-                e.StartAtUtc < rangeEnd &&
-                (e.EndAtUtc > rangeStart || e.StartAtUtc >= rangeStart))
-            .ToListAsync(ct);
+        var found = await events.Overlapping(rangeStart, rangeEnd).ToListAsync(ct);
+        var finder = await OccurrenceFinder.LoadAsync(_db, found, ct);
 
-        var series = await events
-            .Where(e => e.RecurrenceRule != null &&
-                e.StartAtUtc < rangeEnd &&
-                (e.RecurrenceEndUtc == null || e.RecurrenceEndUtc >= rangeStart))
-            .ToListAsync(ct);
-
-        var seriesIds = series.ConvertAll(s => s.Id);
-
-        // Değiştirilen veya iptal edilen tekrarlar seriden üretilmez
-        var replaced = await _db.Events
-            .Where(e => e.SeriesId != null && seriesIds.Contains(e.SeriesId.Value))
-            .Select(e => new { e.SeriesId, e.OriginalStartUtc })
-            .ToListAsync(ct);
-
-        var replacedKeys = replaced
-            .Select(x => (x.SeriesId!.Value, x.OriginalStartUtc!.Value))
-            .ToHashSet();
-
-        return single
-            .Select(e => ToResponse(e))
-            .Concat(series.SelectMany(s =>
-                RecurrenceExpander.Expand(s, rangeStart, rangeEnd)
-                    .Where(o => !replacedKeys.Contains((s.Id, o.StartUtc)))
-                    .Select(o => ToResponse(s, o))))
+        return found
+            .SelectMany(e => finder
+                .Find(e, rangeStart, rangeEnd)
+                .Select(x => e.ToResponse(x)))
             .OrderBy(e => e.StartAtUtc)
             .ThenBy(e => e.Id)
             .ToList();
@@ -89,10 +66,10 @@ public class EventService
 
     public async Task<EventResponse> GetAsync(int userId, int id, CancellationToken ct)
     {
-        var ev = await ReadableEvents(userId).FirstOrDefaultAsync(e => e.Id == id, ct)
+        var ev = await _db.Events.ReadableBy(userId).FirstOrDefaultAsync(e => e.Id == id, ct)
             ?? throw EventNotFound();
 
-        return ToResponse(ev);
+        return ev.ToResponse();
     }
 
     // ---------------------------------------------------------------
@@ -198,7 +175,7 @@ public class EventService
         {
             CancelOccurrence(series, originalStart);
 
-            var detached = new CalendarEvent();
+            var detached = new CalendarEvent { Reminders = ReminderRules.Copy(series) };
             Apply(detached, data);
             _db.Events.Add(detached);
 
@@ -240,7 +217,8 @@ public class EventService
                 .Expand(series, originalStart, originalStart.AddTicks(1))
                 .First(o => o.StartUtc == originalStart).EndUtc,
             RecurrenceRule = remaining.ToString(),
-            RecurrenceEndUtc = series.RecurrenceEndUtc
+            RecurrenceEndUtc = series.RecurrenceEndUtc,
+            Reminders = ReminderRules.Copy(series)
         };
 
         _db.Events.Add(next);
@@ -312,6 +290,7 @@ public class EventService
         if (data.Location != shown.Location) series.Location = data.Location;
         if (data.ColorHex != shown.ColorHex) series.ColorHex = data.ColorHex;
         if (data.CategoryId != shown.CategoryId) series.CategoryId = data.CategoryId;
+        if (Snapshot.KeyOf(data.Reminders) != shown.Reminders) ReminderRules.Set(series, data.Reminders);
 
         var length = newLength != shown.Length || data.IsAllDay != shown.IsAllDay
             ? newLength
@@ -374,6 +353,10 @@ public class EventService
         if (current.Location == before.Location) item.Location = series.Location;
         if (current.ColorHex == before.ColorHex) item.ColorHex = series.ColorHex;
         if (current.CategoryId == before.CategoryId) item.CategoryId = series.CategoryId;
+
+        // Tüm güne çevrilen serinin hatırlatıcıları saatli kalan tekrara uymaz
+        if (current.Reminders == before.Reminders && item.IsAllDay == series.IsAllDay)
+            ReminderRules.Set(item, series.Reminders.ConvertAll(r => r.MinutesBefore));
     }
 
     private void CancelOccurrence(CalendarEvent series, DateTime originalStart) =>
@@ -395,7 +378,8 @@ public class EventService
             IsAllDay = series.IsAllDay,
             TimeZoneId = series.TimeZoneId,
             CalendarId = series.CalendarId,
-            OriginalStartUtc = originalStart
+            OriginalStartUtc = originalStart,
+            Reminders = ReminderRules.Copy(series)
         };
 
         series.Overrides.Add(item);
@@ -449,6 +433,16 @@ public class EventService
             return;
         }
 
+        // Yaz saatine geçilen gün 23 veya 25 saat sürebilir
+        var tolerance = ev.IsAllDay ? TimeSpan.FromHours(1) : TimeSpan.Zero;
+
+        if (ev.EndAtUtc - ev.StartAtUtc > TimeSpan.FromDays(rule.ShortestGapDays) + tolerance)
+        {
+            throw ApiException.Invalid(
+                nameof(EventRequest.RecurrenceRule),
+                "Etkinlik, bir sonraki tekrarı başlamadan bitmelidir.");
+        }
+
         var zone = TimeZones.Get(ev.TimeZoneId);
         var start = zone.ToLocal(ev.StartAtUtc);
         var firstDay = rule.AlignStart(DateOnly.FromDateTime(start));
@@ -487,7 +481,7 @@ public class EventService
                     nameof(occurrence), "Hangi tekrarın değişeceği belirtilmelidir.");
         }
 
-        var start = ToUtc(occurrence.Value);
+        var start = EventQueries.ToUtc(occurrence.Value);
 
         return RecurrenceExpander.IsOccurrence(ev, start)
             ? start
@@ -510,7 +504,8 @@ public class EventService
         string TimeZoneId,
         DateTime StartAtUtc,
         DateTime EndAtUtc,
-        RecurrenceRule? Rule);
+        RecurrenceRule? Rule,
+        List<int> Reminders);
 
     /// <summary>Bir etkinliğin değişiklik öncesi değerleri.</summary>
     private sealed record Snapshot(
@@ -520,27 +515,27 @@ public class EventService
         string? ColorHex,
         int? CategoryId,
         bool IsAllDay,
-        TimeSpan Length)
+        TimeSpan Length,
+        string Reminders)
     {
         public static Snapshot Of(CalendarEvent ev, TimeZoneInfo zone) => new(
             ev.Title, ev.Description, ev.Location, ev.ColorHex,
             ev.CategoryId, ev.IsAllDay,
-            zone.ToLocal(ev.EndAtUtc) - zone.ToLocal(ev.StartAtUtc));
-    }
+            zone.ToLocal(ev.EndAtUtc) - zone.ToLocal(ev.StartAtUtc),
+            KeyOf(ev.Reminders.Select(r => r.MinutesBefore)));
 
-    private IQueryable<CalendarEvent> ReadableEvents(int userId) =>
-        _db.Events
-            .AsNoTracking()
-            .Include(e => e.Calendar)
-            .Include(e => e.Category)
-            .Include(e => e.Series)
-            .Where(e => e.Calendar.UserId == userId && !e.IsCancelled);
+        /// <summary>Hatırlatma zamanlarını sıralarından bağımsız karşılaştırmak için.</summary>
+        public static string KeyOf(IEnumerable<int> reminders) =>
+            string.Join(',', reminders.Order());
+    }
 
     private async Task<CalendarEvent> FindForUpdateAsync(
         int userId, int id, CancellationToken ct) =>
         await _db.Events
-            .Include(e => e.Overrides)
-            .Include(e => e.Series!.Overrides)
+            .Include(e => e.Reminders)
+            .Include(e => e.Overrides).ThenInclude(o => o.Reminders)
+            .Include(e => e.Series!.Reminders)
+            .Include(e => e.Series!.Overrides).ThenInclude(o => o.Reminders)
             .AsSplitQuery()
             .FirstOrDefaultAsync(e =>
                 e.Id == id && e.Calendar.UserId == userId && !e.IsCancelled, ct)
@@ -586,7 +581,26 @@ public class EventService
             timeZoneId,
             start,
             end,
-            rule is null ? null : RecurrenceRule.Parse(rule));
+            rule is null ? null : RecurrenceRule.Parse(rule),
+            ReadReminders(request, current));
+    }
+
+    /// <summary>
+    /// İstekte hatırlatıcı yoksa mevcutlar korunur. Etkinlik tüm güne (veya
+    /// saatli hâle) çevrildiyse açık olanlar yeni biçime uyarlanır.
+    /// </summary>
+    private static List<int> ReadReminders(EventRequest request, CalendarEvent? current)
+    {
+        if (request.Reminders is not null || current is null)
+            return request.Reminders ?? [];
+
+        return current.IsAllDay == request.IsAllDay
+            ? current.Reminders.ConvertAll(r => r.MinutesBefore)
+            : current.Reminders
+                .Where(r => r.IsEnabled)
+                .Select(r => ReminderRules.Convert(r.MinutesBefore, request.IsAllDay))
+                .Distinct()
+                .ToList();
     }
 
     /// <summary>
@@ -596,8 +610,8 @@ public class EventService
     private static (DateTime Start, DateTime End) GetTimes(
         EventRequest request, TimeZoneInfo zone)
     {
-        var start = ToUtc(request.StartAtUtc!.Value);
-        var end = ToUtc(request.EndAtUtc!.Value);
+        var start = EventQueries.ToUtc(request.StartAtUtc!.Value);
+        var end = EventQueries.ToUtc(request.EndAtUtc!.Value);
 
         if (!request.IsAllDay)
             return (start, end);
@@ -626,65 +640,7 @@ public class EventService
         ev.TimeZoneId = data.TimeZoneId;
         ev.StartAtUtc = data.StartAtUtc;
         ev.EndAtUtc = data.EndAtUtc;
-    }
-
-    private static EventResponse ToResponse(CalendarEvent ev, Occurrence? occurrence = null)
-    {
-        var start = occurrence?.StartUtc ?? ev.StartAtUtc;
-        var end = occurrence?.EndUtc ?? ev.EndAtUtc;
-        var zone = TimeZones.Get(ev.TimeZoneId);
-        var isSeries = ev.RecurrenceRule is not null;
-
-        return new EventResponse
-        {
-            Id = ev.Id,
-            Title = ev.Title,
-            Description = ev.Description,
-            StartAtUtc = start,
-            EndAtUtc = end,
-            IsAllDay = ev.IsAllDay,
-            StartDate = ev.IsAllDay ? zone.ToLocalDate(start) : null,
-            EndDate = ev.IsAllDay ? zone.ToLocalDate(end) : null,
-            TimeZoneId = ev.TimeZoneId,
-            Location = ev.Location,
-            ColorHex = ev.ColorHex,
-            CalendarId = ev.CalendarId,
-            CalendarName = ev.Calendar.Name,
-            CalendarColor = ev.Calendar.ColorHex,
-            CategoryId = ev.CategoryId,
-            CategoryName = ev.Category?.Name,
-            CategoryColor = ev.Category?.ColorHex,
-            RecurrenceRule = ev.RecurrenceRule ?? ev.Series?.RecurrenceRule,
-            SeriesId = isSeries ? ev.Id : ev.SeriesId,
-            OccurrenceStartUtc = isSeries ? start : ev.OriginalStartUtc
-        };
-    }
-
-    private static (DateTime Start, DateTime End) GetRange(DateTime? from, DateTime? to)
-    {
-        if (from?.Year is < 1901 or > 2200 || to?.Year is < 1901 or > 2200)
-        {
-            throw ApiException.Invalid(
-                nameof(from), "Tarih 1901 ile 2200 yılları arasında olmalıdır.");
-        }
-
-        // Uçlardan biri verilmediyse aralık bir yıla tamamlanır
-        var start = ToUtc(from ?? to!.Value.AddYears(-1));
-        var end = ToUtc(to ?? from!.Value.AddYears(1));
-
-        if (end <= start)
-        {
-            throw ApiException.Invalid(
-                nameof(to), "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.");
-        }
-
-        if ((end - start).TotalDays > MaxRangeDays)
-        {
-            throw ApiException.Invalid(
-                nameof(to), "Tek istekte en fazla üç yıllık aralık listelenebilir.");
-        }
-
-        return (start, end);
+        ReminderRules.Set(ev, data.Reminders);
     }
 
     private static bool IsRecurring(CalendarEvent ev) =>
@@ -695,14 +651,4 @@ public class EventService
 
     private static string? NullIfEmpty(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    /// <summary>UTC'ye çevirir ve saniyenin altını atar.</summary>
-    private static DateTime ToUtc(DateTime value)
-    {
-        var utc = value.Kind == DateTimeKind.Local
-            ? value.ToUniversalTime()
-            : DateTime.SpecifyKind(value, DateTimeKind.Utc);
-
-        return utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerSecond));
-    }
 }

@@ -33,6 +33,10 @@ export const isSameDay = (a, b) =>
 
 export const isToday = (d) => isSameDay(d, new Date());
 
+/** "Dün", "Bugün" veya "Yarın"; diğer günlerde null. */
+export const relativeDay = (d) =>
+    ({ "-1": "Dün", 0: "Bugün", 1: "Yarın" })[daysBetween(new Date(), d)] ?? null;
+
 export const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
 /** İki tarih arasındaki takvim günü sayısı. */

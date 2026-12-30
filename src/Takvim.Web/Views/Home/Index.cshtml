@@ -20,7 +20,18 @@
 }
 
 @section Toolbar {
-    <div class="toolbar">
+    <div class="toolbar" id="toolbar">
+        @* Etkinliklerim ve Hatırlatıcılar açıkken tarih düğmelerinin yerini alır *@
+        <button type="button" class="icon-btn list-back" data-command="close-list" aria-label="Takvime dön" title="Takvime dön">
+            <svg class="icon"><use href="#i-back" /></svg>
+        </button>
+        <form class="search-bar" id="searchBar" role="search" hidden>
+            <svg class="icon"><use href="#i-search" /></svg>
+            <input type="search" id="searchInput" maxlength="100" placeholder="Etkinliklerde ara"
+                   aria-label="Etkinliklerde ara" autocomplete="off" enterkeyhint="search" />
+        </form>
+        <h1 class="list-title" id="listTitle" hidden></h1>
+
         <button type="button" class="btn btn-outline today-btn" data-command="today" title="Bugün (T)">
             <svg class="icon"><use href="#i-today" /></svg>
             <span>Bugün</span>
@@ -41,6 +52,10 @@
                 <svg class="icon"><use href="#i-down" /></svg>
             </button>
         </h1>
+
+        <button type="button" class="icon-btn search-btn" data-command="search" aria-label="Etkinliklerde ara" title="Ara (/)">
+            <svg class="icon"><use href="#i-search" /></svg>
+        </button>
 
         <div class="segmented" id="viewSwitch" role="group" aria-label="Görünüm">
             <button type="button" data-view="day" title="Gün (D)">Gün</button>
@@ -67,6 +82,17 @@
         </button>
 
         <div id="sidebarMiniCalendar"></div>
+
+        <nav class="side-nav" aria-label="Listeler">
+            <button type="button" data-command="events">
+                <svg class="icon"><use href="#i-list" /></svg>
+                Etkinliklerim
+            </button>
+            <button type="button" data-command="reminders" title="Hatırlatıcılar (R)">
+                <svg class="icon"><use href="#i-bell" /></svg>
+                Hatırlatıcılar
+            </button>
+        </nav>
 
         <section class="side-section" aria-labelledby="calendarsHeading">
             <header>
@@ -110,6 +136,9 @@
 <partial name="_ManageDialogs" />
 
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+@* Zamanı gelen hatırlatmalar *@
+<div class="alerts" id="alerts"></div>
 
 @Html.AntiForgeryToken()
 

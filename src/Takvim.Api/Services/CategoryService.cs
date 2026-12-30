@@ -88,8 +88,12 @@ public class CategoryService
         Category category, int userId, CategoryRequest request, CancellationToken ct)
     {
         var name = request.Name.Trim();
+        var foldedName = SearchText.Fold(name);
 
-        if (await Visible(userId).AnyAsync(c => c.Id != category.Id && c.Name == name, ct))
+        if (await Visible(userId).AnyAsync(
+            c => c.Id != category.Id &&
+                SearchText.Translate(c.Name, SearchText.Letters, SearchText.Replacements)
+                    .ToLower() == foldedName, ct))
         {
             throw ApiException.Invalid(
                 nameof(request.Name), "Bu adda bir kategori zaten var.");

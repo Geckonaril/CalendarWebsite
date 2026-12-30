@@ -1,12 +1,13 @@
-// Etkinlik ekleme ve düzenleme: hızlı ekleme balonu, ayrıntılı pencere ve
-// tekrarlanan etkinliklerde değişikliğin kapsamını soran pencere.
+// Etkinlik ekleme ve düzenleme: hızlı ekleme balonu, ayrıntılı pencere,
+// form doğrulaması ve tekrarlanan etkinliklerde kapsamı soran pencere.
 
 import {
     closePopover, colorPicker, confirm, openDialog, openPopover,
     repositionPopover, showErrors, submitForm, toast, clearErrors
 } from "./ui.js";
 import { RepeatFields, WhenFields, fillCalendars, fillCategories, previewColor } from "./fields.js";
-import { createEvent, deleteEvent, updateEvent } from "./data.js";
+import { ReminderFields, defaultReminders } from "./reminders.js";
+import { createEvent, deleteEvent, findConflicts, updateEvent } from "./data.js";
 import { state, changed } from "./state.js";
 import { startOfDay } from "./dates.js";
 
@@ -19,8 +20,14 @@ const form = dialog.querySelector("form");
 
 const quickWhen = new WhenFields(quickForm, (when) => {
     if (when && state.draft) setDraft(when);
+    showNote(quickForm, when);
     repositionPopover();
 });
+const quickFields = {
+    form: quickForm,
+    when: quickWhen,
+    reminders: new ReminderFields(quickForm, repositionPopover)
+};
 
 /** Takvimde, kaydedilmemiş etkinliğin yerini gösteren taslağı günceller. */
 function setDraft(when) {
@@ -37,7 +44,7 @@ function setDraft(when) {
 /** when: { start, end, allDay }; anchor: balonun yanında açılacağı yer. */
 export function openQuickCreate(when, anchor) {
     quickForm.reset();
-    clearErrors(quickForm);
+    resetErrors(quickFields);
     fillCalendars(quickForm.elements.calendarId);
     fillCategories(quickForm.querySelector("[data-categories]"), "categoryId", null);
 
@@ -50,6 +57,8 @@ export function openQuickCreate(when, anchor) {
 
     setDraft(when);
     quickWhen.set(when);
+    quickFields.reminders.set(defaultReminders(when.allDay), when.allDay);
+    repositionPopover();
     quickForm.elements.title.focus({ preventScroll: true });
 }
 
@@ -62,7 +71,7 @@ quickForm.addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) closePopover();
 
     if (e.target.closest("[data-more]")) {
-        const values = readBasics(quickForm);
+        const values = readBasics(quickFields);
         const when = quickWhen.read() ?? quickWhen.last;
         closePopover();
         openEditor({ ...values, ...when });
@@ -72,8 +81,9 @@ quickForm.addEventListener("click", (e) => {
 quickForm.addEventListener("submit", (e) => {
     e.preventDefault();
 
-    const values = readBasics(quickForm);
-    if (!validate(quickForm, values, quickWhen)) return;
+    if (!validate(quickFields)) return;
+
+    const values = readBasics(quickFields);
 
     submitForm(quickForm, async () => {
         const created = await createEvent({ ...values, ...quickWhen.read() });
@@ -87,7 +97,9 @@ quickForm.addEventListener("submit", (e) => {
 const repeat = new RepeatFields(form);
 const when = new WhenFields(form, (value) => {
     if (value && repeat.start) repeat.setStart(value.start);
+    showNote(form, value);
 });
+const fields = { form, when, repeat, reminders: new ReminderFields(form) };
 const colors = colorPicker("eventColor", {
     defaultLabel: "Varsayılan (kategori veya takvim rengi)",
     onChange: updateDefaultColor
@@ -102,7 +114,7 @@ export function openEditor(event) {
     editing = event.id ? event : null;
 
     form.reset();
-    clearErrors(form);
+    resetErrors(fields);
     dialog.querySelector("h2").textContent = editing ? "Etkinliği düzenle" : "Yeni etkinlik";
     form.querySelector("[data-delete]").hidden = !editing;
 
@@ -116,6 +128,7 @@ export function openEditor(event) {
 
     repeat.set(event.recurrenceRule, event.start);
     when.set(event);
+    fields.reminders.set(event.reminders ?? defaultReminders(event.allDay), event.allDay);
     updateDefaultColor();
 
     original = snapshot();
@@ -125,7 +138,8 @@ export function openEditor(event) {
     if (!editing || matchMedia("(hover: hover)").matches) f.title.focus();
 }
 
-const snapshot = () => JSON.stringify([...new FormData(form)]) + colors.value;
+const snapshot = () =>
+    JSON.stringify([...new FormData(form), colors.value, fields.reminders.read()]);
 
 async function confirmDiscard() {
     return snapshot() === original || confirm({
@@ -154,10 +168,9 @@ form.querySelector("[data-delete]").addEventListener("click", async () => {
 form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
-    const values = { ...readBasics(form), ...readDetails() };
-    if (!validate(form, values, when, repeat)) return;
+    if (!validate(fields)) return;
 
-    Object.assign(values, when.read());
+    const values = { ...readBasics(fields), ...readDetails(), ...when.read() };
 
     let scope;
 
@@ -179,10 +192,11 @@ form.addEventListener("submit", async (e) => {
     });
 });
 
-const readBasics = ({ elements: f }) => ({
+const readBasics = ({ form: { elements: f }, reminders }) => ({
     title: f.title.value.trim(),
     calendarId: Number(f.calendarId.value),
-    categoryId: Number(f.categoryId.value) || null
+    categoryId: Number(f.categoryId.value) || null,
+    reminders: reminders.read()
 });
 
 const readDetails = () => ({
@@ -192,24 +206,75 @@ const readDetails = () => ({
     recurrenceRule: repeat.read()
 });
 
-function validate(target, values, whenFields, repeatFields) {
-    const errors = {};
+// ---------- Doğrulama ----------
 
-    if (!values.title) errors.title = "Etkinliğe bir başlık ver.";
+/** Alan adına göre hata mesajları; aynı kurallar API'de de denetlenir. */
+function findErrors({ form: target, when: whenFields, repeat: repeatFields, reminders }) {
+    const errors = {
+        title: target.elements.title.value.trim() ? null : "Etkinliğe bir başlık ver.",
+        when: whenFields.validate(),
+        reminders: reminders.validate()
+    };
 
-    const whenError = whenFields.validate();
-    if (whenError) errors.when = whenError;
+    errors.repeat = repeatFields?.validate(errors.when ? null : whenFields.read());
 
-    const repeatError = repeatFields?.validate();
-    if (repeatError) errors.repeat = repeatError;
+    return Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
+}
 
+function validate(target) {
+    const errors = findErrors(target);
+
+    target.isChecked = true;
     if (Object.keys(errors).length === 0) return true;
 
-    showErrors(target, null, errors);
-    if (errors.title) target.elements.title.focus();
+    showErrors(target.form, null, errors);
+    if (errors.title) target.form.elements.title.focus();
     repositionPopover();
 
     return false;
+}
+
+function resetErrors(target) {
+    target.isChecked = false;
+    clearErrors(target.form);
+}
+
+// İlk denemeden sonra hatalar alan düzeltildikçe kendiliğinden kalkar
+for (const target of [quickFields, fields]) {
+    const refresh = () => target.isChecked && showErrors(target.form, null, findErrors(target));
+
+    for (const type of ["input", "change"]) target.form.addEventListener(type, refresh);
+}
+
+// ---------- Uyarılar ----------
+
+let noteTimer;
+
+/** Kaydetmeyi engellemeyen bilgi: geçmiş tarih veya aynı saatteki etkinlikler. */
+function showNote(target, value) {
+    const note = target.querySelector("[data-note]");
+    const write = (text) => {
+        note.textContent = text ?? "";
+        note.hidden = !text;
+        if (target === quickForm) repositionPopover();
+    };
+
+    clearTimeout(noteTimer);
+    if (!value || value.end < value.start) return write(null);
+
+    const past = value.end < new Date() && !(target === form && editing) ? "Bu tarih geçmişte kaldı." : null;
+    if (value.allDay || +value.end === +value.start) return write(past);
+
+    noteTimer = setTimeout(async () => {
+        const conflicts = await findConflicts(value, target === form ? editing : null).catch(() => []);
+        const [first] = conflicts;
+
+        write([
+            past,
+            conflicts.length === 1 && `Bu saatte “${first.title}” de var.`,
+            conflicts.length > 1 && `Bu saatte “${first.title}” ve ${conflicts.length - 1} etkinlik daha var.`
+        ].filter(Boolean).join(" "));
+    }, 200);
 }
 
 // Kaydedilen etkinlik ekrandaki tarihlerin dışındaysa haber vermek için
