@@ -17,32 +17,25 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport"
-          content="width=device-width, initial-scale=1, viewport-fit=cover" />
+          content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F3F5FA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0E131D" media="(prefers-color-scheme: dark)" />
 
     <title>@ViewData["Title"] | Takvim+</title>
 
-    <script>
-        // Tema sayfa çizilmeden önce uygulanır; aksi hâlde koyu temada
-        // sayfa açılırken beyaz bir parlama görünür.
-        (() => {
-            let theme = "system";
-            try {
-                theme = JSON.parse(localStorage.getItem("takvim.prefs"))?.theme ?? theme;
-            } catch { /* depolama kapalı */ }
-            if (theme === "system") {
-                theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-            }
-            document.documentElement.dataset.bsTheme = theme;
-        })();
-    </script>
+    @* Telefonda ana ekrana eklenince uygulama gibi açılır *@
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <link rel="icon" href="~/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="~/icons/icon-180.png" />
+
+    <script src="~/js/theme.js"></script>
 
     <link rel="stylesheet"
           href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
 
     <link rel="stylesheet"
-          href="~/css/site.css"
-          asp-append-version="true" />
+          href="~/css/site.css" />
 
     @await RenderSectionAsync("Styles", required: false)
 </head>

@@ -13,7 +13,9 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" />
+
+    <partial name="_ScriptModules" model="false" />
 }
 
 <div class="admin">
@@ -60,5 +62,5 @@
 @section Scripts {
     @await RenderSectionAsync("Scripts", required: false)
 
-    <script type="module" src="~/js/admin.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/admin.js"></script>
 }

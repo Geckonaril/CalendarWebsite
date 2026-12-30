@@ -25,6 +25,8 @@ public class EventSearchService
     /// <summary>
     /// Metin ve filtreler veritabanında uygulanır; tekrar kuralları SQL ile
     /// ifade edilemediği için serilerin en yakın tekrarı burada hesaplanır.
+    /// Bunun için eşleşen kayıtların yalnızca zaman alanları okunur, ayrıntılar
+    /// istenen sayfadakiler için ayrıca alınır.
     /// </summary>
     public async Task<EventSearchResponse> SearchAsync(
         int userId, EventSearchRequest request, CancellationToken ct)
@@ -34,7 +36,18 @@ public class EventSearchService
             defaultDays: 0, maxDays: int.MaxValue, tooLongMessage: "");
 
         var events = await Filter(
-            _db.Events.ReadableBy(userId).Overlapping(from, to), request).ToListAsync(ct);
+                _db.Events.OwnedBy(userId).Overlapping(from, to), request)
+            .Select(e => new CalendarEvent
+            {
+                Id = e.Id,
+                StartAtUtc = e.StartAtUtc,
+                EndAtUtc = e.EndAtUtc,
+                IsAllDay = e.IsAllDay,
+                TimeZoneId = e.TimeZoneId,
+                RecurrenceRule = e.RecurrenceRule,
+                SeriesId = e.SeriesId
+            })
+            .ToListAsync(ct);
 
         var finder = await OccurrenceFinder.LoadAsync(_db, events, ct);
         var now = DateTime.UtcNow;
@@ -55,13 +68,21 @@ public class EventSearchService
             .ThenByDescending(m => m.Event.Id)
             .ToList();
 
-        var results = request.Period == EventPeriod.Past ? past : upcoming;
+        var page = (request.Period == EventPeriod.Past ? past : upcoming)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToList();
+
+        var ids = page.ConvertAll(m => m.Event.Id);
+        var details = await _db.Events
+            .ReadableBy(userId)
+            .Where(e => ids.Contains(e.Id))
+            .ToDictionaryAsync(e => e.Id, ct);
 
         return new EventSearchResponse(
-            results
-                .Skip((request.Page - 1) * request.PageSize)
-                .Take(request.PageSize)
-                .Select(m => m.Event.ToResponse(m.Occurrence))
+            // İki sorgu arasında silinen kayıt atlanır
+            page.Where(m => details.ContainsKey(m.Event.Id))
+                .Select(m => details[m.Event.Id].ToResponse(m.Occurrence))
                 .ToList(),
             request.Page,
             request.PageSize,

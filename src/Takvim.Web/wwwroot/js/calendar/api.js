@@ -2,11 +2,18 @@
 // Takvim.Api'ye gider; adresler Swagger'da görünenlerle aynıdır.
 
 const FALLBACK_ERROR = "İşlem tamamlanamadı. Biraz sonra tekrar dene.";
+const TIMEOUT = 20000; // sunucu kendi içinde 15 saniye bekler
 
 class ApiError extends Error {
-    constructor(message, fields = {}) {
+    constructor(message, { status = 0, fields = {} } = {}) {
         super(message);
+        this.status = status; // 0: sunucuya hiç ulaşılamadı
         this.fields = fields; // { alanAdı: "mesaj" }
+    }
+
+    /** Geçici sorun: aynı istek biraz sonra başarılı olabilir. */
+    get isConnection() {
+        return [0, 502, 503, 504].includes(this.status);
     }
 }
 
@@ -35,10 +42,16 @@ async function request(method, path, { query, body, keepalive } = {}) {
     try {
         response = await fetch(url, {
             method, headers, keepalive,
-            body: body && JSON.stringify(body)
+            body: body && JSON.stringify(body),
+            signal: AbortSignal.timeout(TIMEOUT)
         });
-    } catch {
-        throw new ApiError("Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.");
+    } catch (error) {
+        if (error.name !== "TimeoutError") throw new ApiError("Sunucuya ulaşılamıyor.");
+
+        throw new ApiError(method === "GET"
+            ? "Sunucu zamanında yanıt vermedi."
+            : "Sunucu zamanında yanıt vermedi. Değişiklik kaydedilmiş olabilir, takvimi kontrol et.",
+            { status: 504 });
     }
 
     if (response.status === 401) {
@@ -57,11 +70,16 @@ async function request(method, path, { query, body, keepalive } = {}) {
 
     if (!response.ok) throw toError(response.status, data);
 
+    // Bağlantı yanıtın ortasında koptuysa gövde okunamaz
+    if (data === null) throw new ApiError("Sunucunun yanıtı yarıda kesildi.");
+
     return data;
 }
 
 function toError(status, data) {
-    if (status >= 500 && status !== 503) return new ApiError(FALLBACK_ERROR);
+    if (status >= 500 && status !== 503 && status !== 504) {
+        return new ApiError(FALLBACK_ERROR, { status });
+    }
 
     // ValidationProblemDetails: { errors: { "Title": ["..."] } }
     const fields = Object.fromEntries(
@@ -69,7 +87,7 @@ function toError(status, data) {
             [name.charAt(0).toLowerCase() + name.slice(1), messages[0]]));
 
     return new ApiError(
-        Object.values(fields)[0] ?? data?.title ?? FALLBACK_ERROR, fields);
+        Object.values(fields)[0] ?? data?.title ?? FALLBACK_ERROR, { status, fields });
 }
 
 // Tekrarlanan etkinliklerde değişikliğin kapsamı ve ilgili tekrar

@@ -1,24 +1,17 @@
-@model ErrorViewModel
+@model ErrorPage
 @{
-    ViewData["Title"] = "Bir sorun oluştu";
+    ViewData["Title"] = Model.Title;
 }
 
-<h1 class="h3">Bir sorun oluştu</h1>
+<section class="error-page">
+    <svg class="icon"><use href="#i-alert" /></svg>
+    <h1>@Model.Title</h1>
+    <p>@Model.Message</p>
 
-<p>
-    İsteğin tamamlanamadı. Sayfayı yenilemeyi dene; sorun sürerse
-    biraz sonra tekrar gel.
-</p>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Takvime dön</a>
 
-@if (Model.ShowRequestId)
-{
-    <p class="text-secondary small">
-        İstek numarası: <code>@Model.RequestId</code>
-    </p>
-}
-
-<a asp-controller="Home"
-   asp-action="Index"
-   class="btn btn-primary">
-    Takvime dön
-</a>
+    @if (Model.RequestId is not null)
+    {
+        <small>İstek numarası: <code>@Model.RequestId</code></small>
+    }
+</section>

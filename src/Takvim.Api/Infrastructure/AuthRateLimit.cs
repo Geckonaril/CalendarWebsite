@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Mvc;
 
 namespace Takvim.Api.Infrastructure;
 
@@ -33,25 +32,16 @@ public static class AuthRateLimit
 
             options.OnRejected = async (context, ct) =>
             {
-                var response = context.HttpContext.Response;
-
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
                 {
-                    response.Headers.RetryAfter =
+                    context.HttpContext.Response.Headers.RetryAfter =
                         ((int)wait.TotalSeconds).ToString(CultureInfo.InvariantCulture);
                 }
 
-                response.StatusCode = StatusCodes.Status429TooManyRequests;
-
-                await response.WriteAsJsonAsync(
-                    new ProblemDetails
-                    {
-                        Status = StatusCodes.Status429TooManyRequests,
-                        Title = "Çok fazla deneme yaptın. Bir dakika sonra tekrar dene."
-                    },
-                    options: null,
-                    contentType: "application/problem+json",
-                    ct);
+                await Problems.WriteAsync(
+                    context.HttpContext,
+                    StatusCodes.Status429TooManyRequests,
+                    "Çok fazla deneme yaptın. Bir dakika sonra tekrar dene.");
             };
         });
     }

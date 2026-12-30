@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Takvim.Api.Infrastructure;
 using Takvim.Api.Models;
 using Takvim.Api.Services;
+using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
 namespace Takvim.Api.Controllers;
 
@@ -138,11 +139,19 @@ public class AccountController : ApiControllerBase
     public async Task<IActionResult> Login(LoginRequest request)
     {
         var user = await _users.FindByEmailAsync(request.Email.Trim());
+        var result = user is null
+            ? SignInResult.Failed
+            : await _signIn.CheckPasswordSignInAsync(
+                user, request.Password, lockoutOnFailure: true);
 
         // Hesabın var olup olmadığı ve kilitlendiği yanıttan anlaşılmamalıdır
-        if (user is null || !(await _signIn.CheckPasswordSignInAsync(
-            user, request.Password, lockoutOnFailure: true)).Succeeded)
+        if (user is null || !result.Succeeded)
         {
+            // Parola denetlenmediyse yanıt çok daha hızlı döner ve bu fark
+            // kayıtlı adresleri ele verir; süre aynı hesaplamayla eşitlenir
+            if (user is null || result.IsLockedOut)
+                _users.PasswordHasher.HashPassword(new AppUser(), request.Password);
+
             return Problem(
                 title: "E-posta veya parola hatalı.",
                 detail: "Art arda beş hatalı denemeden sonra hesap 10 dakika kilitlenir.",

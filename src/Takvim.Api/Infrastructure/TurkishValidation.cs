@@ -48,7 +48,7 @@ public static class TurkishValidation
         problem.Status = StatusCodes.Status400BadRequest;
         problem.Title = "Gönderilen bilgilerde hata var.";
 
-        return new BadRequestObjectResult(problem);
+        return new ProblemResult(problem);
     }
 
     private static string BodyMessage(KeyValuePair<string, ModelStateEntry?> error) =>

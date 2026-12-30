@@ -5,8 +5,9 @@
 
 @section Styles {
     <link rel="stylesheet"
-          href="~/css/calendar.css"
-          asp-append-version="true" />
+          href="~/css/calendar.css" />
+
+    <partial name="_ScriptModules" model="true" />
 }
 
 @section TopbarStart {
@@ -131,6 +132,22 @@
     <button type="button" class="fab" data-command="create" aria-label="Yeni etkinlik">
         <svg class="icon"><use href="#i-plus" /></svg>
     </button>
+
+    @* Telefonda başparmakla ulaşılan bölümler *@
+    <nav class="tab-bar" aria-label="Bölümler">
+        <button type="button" data-command="calendar">
+            <svg class="icon"><use href="#i-calendar" /></svg>
+            Takvim
+        </button>
+        <button type="button" data-command="events">
+            <svg class="icon"><use href="#i-search" /></svg>
+            Etkinliklerim
+        </button>
+        <button type="button" data-command="reminders">
+            <svg class="icon"><use href="#i-bell" /></svg>
+            Hatırlatıcılar
+        </button>
+    </nav>
 </div>
 
 <partial name="_EventForms" />
@@ -144,7 +161,5 @@
 @Html.AntiForgeryToken()
 
 @section Scripts {
-    <script type="module"
-            src="~/js/calendar/main.js"
-            asp-append-version="true"></script>
+    <script type="module" src="~/js/calendar/main.js"></script>
 }

@@ -97,7 +97,7 @@ const deleteForm = deleteDialog.querySelector("form");
 
 export async function removeCalendar(calendar) {
     // Sayı güncel olsun: başka sekmede etkinlik eklenmiş olabilir
-    await loadLists().catch(() => { });
+    await loadLists();
     const { eventCount } = state.calendars.find((c) => c.id === calendar.id) ?? calendar;
 
     if (eventCount === 0) {

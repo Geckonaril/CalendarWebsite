@@ -26,8 +26,10 @@ export function renderSidebar(range) {
     shownMonth = key;
     miniCalendar.show(month, range);
 
-    for (const link of document.querySelectorAll(".side-nav [data-command]")) {
-        if (link.dataset.command === state.view) link.setAttribute("aria-current", "page");
+    // Kenar menüsündeki ve telefonda alttaki bölümler
+    const section = ["events", "reminders"].includes(state.view) ? state.view : "calendar";
+    for (const link of document.querySelectorAll(".side-nav [data-command], .tab-bar [data-command]")) {
+        if (link.dataset.command === section) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
 

@@ -15,6 +15,7 @@ dersi için geliştirilen takvim yönetim sistemi.
 
 - src/Takvim.Web: Web arayüzü
 - src/Takvim.Api: REST API
+- tests/Takvim.Tests: Bütünleşik testler
 - Takvim.slnx: Çözüm dosyası
 
 ## Geliştirme Ortamı
@@ -35,6 +36,11 @@ Web uygulaması (http://localhost:5129):
 
     dotnet run --project src/Takvim.Web --launch-profile http
 
+Aynı ağdaki telefondan denemek için Web `telefon` profiliyle başlatılır ve
+telefonda `http://<bilgisayarın-IP-adresi>:5129` açılır. API dışarıya açılmaz:
+
+    dotnet run --project src/Takvim.Web --launch-profile telefon
+
 ## Veritabanı
 
 PostgreSQL üzerinde takvim_db veritabanı kullanılır.
@@ -45,6 +51,27 @@ Yeni bir migration geldiğinde veritabanı güncellenmelidir; güncellenmezse
 API açılışta bunu söyleyerek durur:
 
     dotnet ef database update --project src/Takvim.Api
+
+## Testler
+
+    dotnet test
+
+Testler uygulamanın tamamını çalıştırır: tarayıcı gibi davranan istemci →
+Takvim.Web → Takvim.Api → gerçek PostgreSQL. Her test sınıfı kendi geçici
+veritabanını (`takvim_test_...`) oluşturur ve bitince siler; `takvim_db`
+kullanılmaz. Sunucu bilgisi API'nin User Secrets'ından okunur, istenirse
+`TAKVIM_TEST_CONNECTION` ortam değişkeniyle verilir. PostgreSQL kullanıcısının
+veritabanı oluşturma yetkisi olmalıdır.
+
+| Dosya | Kapsam |
+|-------|--------|
+| EventTests | Etkinlik CRUD, doğrulama, kullanıcıların birbirinden ayrılması |
+| RecurrenceTests | Tekrarlanan etkinlikler ve değişikliğin üç kapsamı |
+| SearchAndReminderTests | Arama, filtreler, sayfalama, hatırlatma zamanları |
+| AccessControlTests | Bütün adreslerin yetkisi, askıya alma, deneme sınırı |
+| FailureTests | Veritabanı veya API kapalı, geciken yanıt, eşzamanlı değişiklik |
+| WebTests | Kayıttan etkinliğe uçtan uca akış, oturum, güvenlik başlıkları |
+| RuleTests | Veritabanı gerektirmeyen kurallar |
 
 ## REST API
 
@@ -68,7 +95,6 @@ takvimlerine, kategorilerine ve etkinliklerine erişebilir.
 | GET, POST | /api/events/{id}/reminders | Etkinliğin hatırlatıcılarını listeler, hatırlatıcı ekler |
 | GET, PUT, DELETE | /api/reminders/{id} | Hatırlatıcıyı getirir, değiştirir (açma/kapatma dahil), siler |
 | GET | /api/holidays?from=&to= | Türkiye'deki resmî tatiller |
-
 | GET | /api/announcements | Kullanıcıya gösterilecek duyurular |
 | GET | /api/account/me | Oturumdaki kullanıcı ve güncel rolü |
 
@@ -97,10 +123,30 @@ Yalnızca `Admin` rolü erişebilir; diğer kullanıcılar `403`, giriş yapmaya
 - Yönetici kendi yetkisini alamaz ve hesabını silemez; işlemler sıraya alındığı
   için sistem yöneticisiz kalmaz.
 - Yöneticiler etkinliklerin içeriğini değil, yalnızca sayısını görür.
+- Hatalı girişte yanıtın metni de süresi de hesabın var olup olmadığını belli etmez.
+- Sayfalar `Content-Security-Policy` ile gelir: yalnızca sitenin kendi betikleri
+  çalışır, site başka bir sayfaya gömülemez.
+- İstek boyutu 64 KB ile sınırlıdır.
 
 İlk yönetici, geliştirme ortamında API açılırken User Secrets'taki
 `AdminSeed:Email` ve `AdminSeed:Password` ile oluşturulur. Sistemde bir yönetici
 varsa bu ayarlar kullanılmaz; sonraki yöneticiler panelden atanır.
+
+### Hata yanıtları
+
+Bütün hatalar `application/problem+json` (RFC 9457) biçimindedir ve `title`
+alanı kullanıcıya gösterilebilecek Türkçe bir açıklamadır.
+
+| Kod | Ne zaman |
+|-----|----------|
+| 400 | Bilgiler geçersiz; `errors` alan adlarını ve mesajları içerir |
+| 401, 403 | Oturum yok veya kapatılmış, yetki yetersiz |
+| 404 | Kayıt yok veya başka bir kullanıcıya ait |
+| 409 | Kayıt aynı anda başka bir yerden değiştirilmiş veya kural çakışması |
+| 429 | Çok fazla giriş denemesi |
+| 500 | Beklenmeyen hata; `traceId` günlükteki kaydı gösterir |
+| 503 | Veritabanına ulaşılamıyor |
+| 504 | API zamanında yanıt vermedi (Web uygulamasından) |
 
 ### Tekrarlanan etkinlikler
 
@@ -153,11 +199,6 @@ Alternatif olarak `src/Takvim.Api/Takvim.Api.http` dosyasındaki hazır istekler
 
 Web uygulaması girişte aldığı token'ı oturum çerezinde saklar. Tarayıcıdaki
 JavaScript API'ye doğrudan değil, token'ı ekleyen `ApiProxyController` üzerinden ulaşır.
-
-## Planlanan Özellikler
-
-- Bütünleşik testler ve mobil uyum iyileştirmeleri
-
 
 ## Haftalık Geliştirme Süreci
 
@@ -249,8 +290,48 @@ JavaScript API'ye doğrudan değil, token'ı ekleyen `ApiProxyController` üzeri
 - Giriş ve kayıt denemeleri sınırlandı; oturum kapanınca nedeni giriş ekranında gösterilir.
 - `AddUserManagement` migration'ı oluşturuldu (hesap durumu, son giriş, `Announcements` tablosu).
 
-### Hafta 8 — Planlanan Geliştirmeler
+### Hafta 8 — Mobil Uyum, Bütünleşik Testler, Hata Yönetimi ve Performans
 
-- Mobil uyumlu arayüz düzenlemeleri.
-- Sistemin bütünleşik testleri.
-- Hata yönetimi, güvenlik ve performans iyileştirmeleri.
+**Mobil uyum**
+
+- Telefonda bölümler alt çubuğa taşındı; başlık ve tarih için üstte yer açıldı.
+- "3 Gün" görünümü eklendi; parmakla kaydırınca yeni tarih o yönden gelir.
+- Telefon yan çevrilince ay solda, seçili günün etkinlikleri sağda gösterilir.
+- Dokunmatik ekranda düğme ve form alanları büyütüldü, çentik ve alt çizgi boşlukları eklendi.
+- Ana ekrana eklenebilir: uygulama simgesi ve `manifest.webmanifest`.
+- Bütün ekran ve pencereler 320 ile 1366 piksel arasında 7 boyutta taşma için denetlendi.
+
+**Bütünleşik testler**
+
+- `tests/Takvim.Tests` projesi eklendi: Web, API ve gerçek PostgreSQL birlikte çalışan 70 test.
+
+**Hata yönetimi**
+
+- API'deki bütün hatalar tek yerde uygun koda ve Türkçe mesaja çevrilir; veritabanı kapalıysa `503`, eşzamanlı değişiklikte `409` döner.
+- Bağlantı kopunca takvim ekranda kalır, artan aralıklarla kendiliğinden yeniden bağlanır.
+- Yanıtı gelmeyen kaydetmede kullanıcı uyarılır ve takvim sunucudaki gerçek durumla yenilenir.
+- Boş 404 ve 400 yanıtlarının yerini açıklama sayfası aldı.
+
+**Güvenlik**
+
+- `Content-Security-Policy` ve diğer güvenlik başlıkları eklendi; satır içi betik ve stiller kaldırıldı.
+- Giriş yanıtının süresinden kayıtlı adreslerin anlaşılması engellendi.
+- Bilinen açığı olan iki paket güncellendi (CVE-2026-136581, CVE-2026-128145).
+
+**Performans** (10.000 etkinlik ve 300 seri içeren test kullanıcısıyla)
+
+| Ölçüm | Önce | Sonra |
+|-------|------|-------|
+| Dört aylık etkinlik listesinin aktarım boyutu | 5,8 MB | 0,16 MB |
+| Bir yıllık etkinlik listesinin aktarım boyutu | 21,2 MB | 0,57 MB |
+| "Etkinliklerim" listesinin açılması | 356 ms | 58 ms |
+| Telefonda ay görünümünün çizilmesi | 124 ms | 31 ms |
+
+- Yanıtlar sıkıştırılır; arama, ayrıntıları yalnızca gösterilen sayfa için okur; takvim, etkinlikleri güne göre dizinler.
+- JavaScript modülleri birlikte ve sürümlü adresle yüklenir; güncellemeden sonra eski dosya önbellekten gelmez.
+
+### Hafta 9 — Planlanan Geliştirmeler
+
+- Son kontroller ve eksik işlevlerin tamamlanması.
+- README ve kurulum belgesinin son hâli.
+- Final gösteriminin hazırlanması.

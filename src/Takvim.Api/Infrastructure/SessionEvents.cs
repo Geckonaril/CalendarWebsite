@@ -99,18 +99,11 @@ public class SessionEvents : JwtBearerEvents
             "forbidden");
 
     private static Task WriteAsync(
-        HttpContext context, int statusCode, string title, string reason)
-    {
-        context.Response.StatusCode = statusCode;
-
-        return context.Response.WriteAsJsonAsync(
-            new ProblemDetails
-            {
-                Status = statusCode,
-                Title = title,
-                Extensions = { ["reason"] = reason }
-            },
-            options: null,
-            contentType: "application/problem+json");
-    }
+        HttpContext context, int statusCode, string title, string reason) =>
+        Problems.WriteAsync(context, new ProblemDetails
+        {
+            Status = statusCode,
+            Title = title,
+            Extensions = { ["reason"] = reason }
+        });
 }

@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
-
 namespace Takvim.Api.Infrastructure;
 
 /// <summary>
@@ -32,33 +29,4 @@ public class ApiException : Exception
 
     public static ApiException Conflict(string message) =>
         new(StatusCodes.Status409Conflict, message);
-}
-
-/// <summary>ApiException'ları ProblemDetails (RFC 9457) yanıtına çevirir.</summary>
-public class ApiExceptionHandler : IExceptionHandler
-{
-    public async ValueTask<bool> TryHandleAsync(
-        HttpContext context, Exception exception, CancellationToken ct)
-    {
-        if (exception is not ApiException error)
-            return false;
-
-        var problem = error.Field is null
-            ? new ProblemDetails()
-            : new ValidationProblemDetails(new Dictionary<string, string[]>
-            {
-                [error.Field] = [error.Message]
-            });
-
-        problem.Status = error.StatusCode;
-        problem.Title = error.Message;
-
-        context.Response.StatusCode = error.StatusCode;
-
-        await context.Response.WriteAsJsonAsync(
-            problem, problem.GetType(), options: null,
-            contentType: "application/problem+json", ct);
-
-        return true;
-    }
 }

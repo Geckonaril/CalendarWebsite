@@ -14,6 +14,7 @@ import {
 } from "./cards.js";
 import { initSidebar, renderSidebar } from "./sidebar.js";
 import { editCalendar, editCategory, openSettings, openShortcuts } from "./manage.js";
+import { initConnection } from "./connection.js";
 import { initNotifier } from "./notifier.js";
 import { loadAnnouncements } from "./announcements.js";
 import * as month from "./views/month.js";
@@ -21,7 +22,7 @@ import * as year from "./views/year.js";
 import * as agenda from "./views/agenda.js";
 import * as events from "./views/events.js";
 import * as reminders from "./views/reminders.js";
-import { dayView, toggleAllDay, updateNowLine, weekView } from "./views/timegrid.js";
+import { dayView, threeDayView, toggleAllDay, updateNowLine, weekView } from "./views/timegrid.js";
 
 const stage = document.getElementById("stage");
 const shell = document.getElementById("shell");
@@ -34,6 +35,7 @@ const listTitle = document.getElementById("listTitle");
 
 const VIEWS = {
     day: { ...dayView, label: "Gün", step: stepDay },
+    "3day": { ...threeDayView, label: "3 Gün", step: stepThreeDays },
     week: { ...weekView, label: "Hafta", step: (date, n) => addDays(date, 7 * n) },
     month: { ...month, label: "Ay", step: addMonths },
     year: { ...year, label: "Yıl", step: (date, n) => addMonths(date, 12 * n) },
@@ -50,6 +52,11 @@ function stepDay(date, n) {
     let next = addDays(date, n);
     while (!prefs.showWeekends && isWeekend(next)) next = addDays(next, n);
     return next;
+}
+
+function stepThreeDays(date, n) {
+    for (let i = 0; i < 3; i++) date = stepDay(date, n);
+    return date;
 }
 
 // ---------- Gezinme ----------
@@ -138,7 +145,7 @@ function render() {
 
     renderSidebar(
         state.view === "day" ? [from, from]
-            : state.view === "week" ? [from, last]
+            : ["3day", "week"].includes(state.view) ? [from, last]
                 : [state.date, state.date]);
 }
 
@@ -157,17 +164,23 @@ function renderToolbar() {
     }
 }
 
-const isPhone = matchMedia("(max-width: 640px)");
+const isNarrow = matchMedia("(max-width: 860px)");
 
 function titleOf(from, last) {
     if (state.view === "year") return String(state.date.getFullYear());
     if (state.view === "day") {
-        return isPhone.matches ? format.dayMonth(state.date) : format.full(state.date);
+        return isNarrow.matches ? format.dayMonth(state.date) : format.full(state.date);
     }
-    if (state.view === "week") {
-        return isPhone.matches
-            ? format.dayMonthShort.range(from, last)
-            : `${format.date.range(from, last)} · ${weekNumber(addDays(from, 3))}. hafta`;
+    if (state.view === "week" || state.view === "3day") {
+        // Yılbaşında iki yıl da yazılırsa başlık dar ekrana sığmaz
+        if (isNarrow.matches) {
+            return from.getFullYear() === last.getFullYear()
+                ? format.dayMonthShort.range(from, last)
+                : `${format.dayMonthShort(from)} – ${format.dayMonthShort(last)}`;
+        }
+
+        const range = format.date.range(from, last);
+        return state.view === "week" ? `${range} · ${weekNumber(addDays(from, 3))}. hafta` : range;
     }
     return format.monthYear(state.date);
 }
@@ -265,6 +278,8 @@ const commands = {
         navigate({ view: "reminders" });
     },
     "close-list": () => navigate({ view: calendarView() }),
+    // Alt çubuktaki "Takvim": listeden döner, zaten takvimdeyse bugüne gider
+    calendar: () => commands[currentList() ? "close-list" : "today"](),
     create: () => {
         // Bugün ekrandaysa bugüne, değilse görünen tarihe eklenir
         const [from, to] = VIEWS[state.view]?.range(state.date) ?? [];
@@ -357,7 +372,7 @@ const SHORTCUTS = {
     "/": "search", r: "reminders", "?": "shortcuts"
 };
 const VIEW_KEYS = {
-    1: "day", d: "day", 2: "week", w: "week", 3: "month", m: "month",
+    1: "day", d: "day", x: "3day", 2: "week", w: "week", 3: "month", m: "month",
     4: "year", y: "year", 5: "agenda", a: "agenda"
 };
 
@@ -396,7 +411,15 @@ stage.addEventListener("touchend", (e) => {
     const isSwipe = Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) &&
         Date.now() - touch.time < 600;
 
-    if (isSwipe) commands[dx < 0 ? "next" : "prev"]();
+    if (!isSwipe || currentList()) return;
+
+    commands[dx < 0 ? "next" : "prev"]();
+
+    // Yeni tarih, kaydırılan yönden gelir
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    stage.animate(
+        [{ transform: `translateX(${dx < 0 ? 36 : -36}px)`, opacity: 0.3 }, { transform: "none", opacity: 1 }],
+        { duration: 180, easing: "ease-out" });
 }, { passive: true });
 
 // ---------- Kenar menüsü ----------
@@ -428,6 +451,15 @@ initSidebar((day) => {
     closeSidebarOnSmallScreen();
     navigate({ view: currentList() ? calendarView() : state.view, date: day });
 });
+
+// ---------- Beklenmeyen hatalar ----------
+
+// Ekran sessizce donmuş görünmesin; ayrıntı tarayıcının konsolundadır
+const reportCrash = () =>
+    toast("Beklenmeyen bir sorun oluştu. Sayfayı yenilemeyi dene.", { isError: true });
+
+addEventListener("error", (e) => { if (e.error) reportCrash(); });
+addEventListener("unhandledrejection", reportCrash);
 
 // ---------- Başlangıç ----------
 
@@ -463,7 +495,5 @@ onDataChange(() => currentList()?.load());
 loadAnnouncements();
 initNotifier((ev, el) => openEventCard(ev, el ?? { x: innerWidth / 2 - 190, y: 90 },
     { onShow: () => showInCalendar(ev) }));
-loadLists().catch((error) => {
-    state.error = error.message;
-    changed();
-});
+initConnection(reloadAll);
+loadLists();

@@ -1,6 +1,6 @@
 // Uygulamanın durumu ve kullanıcının görünüm tercihleri.
 
-import { startOfDay, daysBetween, toKey } from "./dates.js";
+import { addDays, startOfDay, daysBetween, toKey } from "./dates.js";
 
 export const DEFAULT_COLOR = "#3563E9";
 
@@ -42,6 +42,7 @@ export const setRenderer = (render) => { onChange = render; };
 
 /** Ekranı bir sonraki karede yeniler; aynı karedeki çağrılar birleşir. */
 export function changed() {
+    index = null;
     if (isScheduled) return;
 
     isScheduled = true;
@@ -114,17 +115,35 @@ export const colorOf = (ev) =>
     calendarOf(ev.calendarId)?.colorHex ??
     DEFAULT_COLOR;
 
-const isVisible = (ev) =>
-    !ev.isDeleted &&
-    calendarOf(ev.calendarId)?.isVisible !== false &&
-    !prefs.hiddenCategories.includes(ev.categoryId);
+// Görünen etkinlikler ve güne göre dizini. Ay ve ajanda her gün için ayrı
+// ayrı sorar; dizin olmadan her soruda bütün etkinlikler taranırdı.
+let index = null; // { events, byDay: "2026-12-30" → [etkinlik] }
+
+function buildIndex() {
+    const hidden = new Set(state.calendars.filter((c) => !c.isVisible).map((c) => c.id));
+    const events = state.events.filter((ev) =>
+        !ev.isDeleted && !hidden.has(ev.calendarId) &&
+        !prefs.hiddenCategories.includes(ev.categoryId));
+
+    const byDay = new Map();
+    for (const ev of events) {
+        for (let day = ev.firstDay; day <= ev.lastDay; day = addDays(day, 1)) {
+            const key = toKey(day);
+            if (byDay.has(key)) byDay.get(key).push(ev);
+            else byDay.set(key, [ev]);
+        }
+    }
+
+    return { events, byDay };
+}
+
+const getIndex = () => (index ??= buildIndex());
 
 /** Açık takvim ve kategorilerdeki etkinliklerden verilen günlere düşenler. */
 export const eventsBetween = (firstDay, lastDay) =>
-    state.events.filter((ev) =>
-        ev.firstDay <= lastDay && ev.lastDay >= firstDay && isVisible(ev));
+    getIndex().events.filter((ev) => ev.firstDay <= lastDay && ev.lastDay >= firstDay);
 
-export const eventsOn = (day) => eventsBetween(day, day);
+export const eventsOn = (day) => getIndex().byDay.get(toKey(day)) ?? [];
 
 export const eventByKey = (key) =>
     [...state.events, ...state.results].find((ev) => ev.key === key);

@@ -35,12 +35,20 @@ function render() {
     bar.hidden = !current;
     if (!current) return;
 
+    bar.classList.remove("is-open");
     fill(bar,
         icon("megaphone"),
-        h("div", null, h("strong", null, current.title), h("p", null, linkify(current.message))),
-        rest.length > 0 && h("small", null, `${rest.length} duyuru daha`),
+        h("div", null,
+            h("strong", null, current.title),
+            h("p", null, linkify(current.message)),
+            rest.length > 0 && h("small", null, `${rest.length} duyuru daha`)),
         iconButton("close", "Duyuruyu kapat", () => dismiss(current.id)));
 }
+
+// Küçük ekranda takvime yer kalsın diye kısaltılır; dokununca tamamı açılır
+bar.addEventListener("click", (e) => {
+    if (!e.target.closest("a, button")) bar.classList.toggle("is-open");
+});
 
 export async function loadAnnouncements() {
     try {

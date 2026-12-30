@@ -13,19 +13,25 @@ using Takvim.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.ConfigureLimits();
+
 // Controller ve OpenAPI
 builder.Services
     .AddControllers(options =>
         options.ModelBindingMessageProvider.UseTurkish())
     .ConfigureApiBehaviorOptions(options =>
-        options.InvalidModelStateResponseFactory = TurkishValidation.CreateResponse);
+    {
+        options.InvalidModelStateResponseFactory = TurkishValidation.CreateResponse;
+
+        foreach (var (statusCode, error) in options.ClientErrorMapping)
+            error.Title = Problems.TitleOf(statusCode);
+    });
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 });
 
 // Hatalar her zaman ProblemDetails (JSON) olarak döner
-builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 // Uygulama servisleri
@@ -43,7 +49,7 @@ var connectionString =
     ?? throw new InvalidOperationException(
         "Veritabanı bağlantısı bulunamadı.");
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+builder.Services.AddDbContextPool<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 // ASP.NET Core Identity
@@ -142,7 +148,12 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
     ForwardedHeaders = ForwardedHeaders.XForwardedFor
 });
 
-app.UseExceptionHandler();
+app.UseApiHeaders();
+app.UseExceptionHandler(_ => { });
+
+// Eşleşmeyen adres ve desteklenmeyen yöntem gibi gövdesiz hatalar
+app.UseStatusCodePages(context => Problems.WriteAsync(
+    context.HttpContext, context.HttpContext.Response.StatusCode));
 
 // OpenAPI
 if (app.Environment.IsDevelopment())

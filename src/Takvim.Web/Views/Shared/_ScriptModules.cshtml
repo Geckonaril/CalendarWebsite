@@ -1,0 +1,13 @@
+@model bool
+@* Takvimin JavaScript modülleri: sürümlü adresleri ve ön yüklemeleri.
+   Ön yükleme olmadan tarayıcı bir modülün neyi çağırdığını ancak onu
+   indirince öğrenir; 20'den fazla dosya sırayla değil, birlikte gelir.
+   Model: ön yükleme yapılsın mı (yönetici paneli yalnızca birkaçını kullanır). *@
+@{
+    var modules = Context.GetScriptModules("js/calendar/");
+}
+<!script type="importmap" nonce="@Context.GetScriptNonce()">@Html.Raw(modules.ToImportMap())</!script>
+@foreach (var module in modules.Where(_ => Model))
+{
+    <link rel="modulepreload" href="@module.Url" />
+}

@@ -4,6 +4,7 @@
 import { api } from "./api.js";
 import { state, changed } from "./state.js";
 import { closeToast, toast } from "./ui.js";
+import { reportLoad } from "./connection.js";
 import {
     addDays, addMinutes, browserZone, daysBetween, fromKey, startOfDay, toKey
 } from "./dates.js";
@@ -108,17 +109,16 @@ export async function showRange(from, to, force = false) {
         loaded = range;
         state.events = events.map(toEvent);
         state.holidays = Map.groupBy(holidays, (h) => h.date);
-        state.error = null;
+        state.isLoading = false;
         hidePendingDeletes();
+        reportLoad("view");
     } catch (error) {
         if (id !== requestId) return;
 
         loaded = null;
-        state.error = error.message;
+        state.isLoading = false;
+        reportLoad("view", error);
     }
-
-    state.isLoading = false;
-    changed();
 }
 
 function reload() {
@@ -136,33 +136,45 @@ export async function findConflicts({ start, end }, except) {
         ev.key !== except?.key);
 }
 
+/** Takvim ve kategorileri okur. Hata fırlatmaz, ekranda bildirir. */
 export async function loadLists() {
-    const [calendars, categories] = await Promise.all([
-        api.calendars.list(),
-        api.categories.list()
-    ]);
+    try {
+        const [calendars, categories] = await Promise.all([
+            api.calendars.list(),
+            api.categories.list()
+        ]);
 
-    state.calendars = calendars;
-    state.categories = categories;
-    changed();
+        state.calendars = calendars;
+        state.categories = categories;
+        reportLoad("lists");
+    } catch (error) {
+        reportLoad("lists", error);
+    }
 }
 
 /** Takvim, kategori ve etkinlikleri baştan okur. */
 export async function reloadAll() {
     await flushDeletes();
-
-    try {
-        await Promise.all([loadLists(), reload(), notifyChange()]);
-    } catch (error) {
-        state.error = error.message;
-        changed();
-    }
+    await Promise.all([loadLists(), reload(), notifyChange()]);
 }
 
 // ---------- Etkinlik oluşturma ve güncelleme ----------
 
+/**
+ * Kaydetme isteğini bekler. Yanıt gelmediyse (504) veya kayıt bu arada başka
+ * cihazda değiştiyse (404, 409) ekrana sunucudaki gerçek durum getirilir.
+ */
+async function save(request) {
+    try {
+        return toEvent(await request);
+    } catch (error) {
+        if ([404, 409, 504].includes(error.status)) reloadAll();
+        throw error;
+    }
+}
+
 export async function createEvent(values) {
-    const created = toEvent(await api.events.create(toRequest(values, values)));
+    const created = await save(api.events.create(toRequest(values, values)));
 
     await reloadAll();
     showUndo("Etkinlik eklendi", () => api.events.remove(created, "all"));
@@ -173,7 +185,7 @@ export async function createEvent(values) {
 export async function updateEvent(ev, values, scope) {
     await flushDeletes();
 
-    const saved = toEvent(await api.events.update(ev, toRequest(ev, values), scope));
+    const saved = await save(api.events.update(ev, toRequest(ev, values), scope));
 
     await reloadAll();
 
@@ -280,11 +292,14 @@ async function sendDelete(job, keepalive) {
     if (!pendingDeletes.has(job)) return; // geri alındı
 
     try {
-        await api.events.remove(job.ev, job.scope, keepalive);
+        await api.events.remove(job.ev, job.scope, keepalive).catch((error) => {
+            // Başka cihazda zaten silinmişse yapılacak bir şey kalmamıştır
+            if (error.status !== 404) throw error;
+        });
         state.events = state.events.filter((ev) => !job.matches(ev));
         await Promise.all([loadLists(), notifyChange()]);
     } catch (error) {
-        toast(error.message, { isError: true });
+        toast(`${job.ev.title} silinemedi. ${error.message}`, { isError: true });
     }
 
     pendingDeletes.delete(job);

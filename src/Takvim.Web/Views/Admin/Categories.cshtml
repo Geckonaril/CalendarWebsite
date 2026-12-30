@@ -26,7 +26,7 @@
         @foreach (var item in Model)
         {
             <li>
-                <span class="color-dot" style="background: @item.ColorHex"></span>
+                <svg class="color-dot" aria-hidden="true"><rect width="100%" height="100%" fill="@item.ColorHex" /></svg>
                 <div>
                     <b>@item.Name</b>
                     <small>@item.EventCount.ToString("N0") etkinlikte kullanılıyor</small>

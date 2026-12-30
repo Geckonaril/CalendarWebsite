@@ -6,6 +6,7 @@ import { classes, closePopover, fill, h, icon, openPopover } from "../ui.js";
 import { api } from "../api.js";
 import { calendarOf, categoryOf, changed, prefs, state } from "../state.js";
 import { hidePendingDeletes, toEvent } from "../data.js";
+import { reportLoad } from "../connection.js";
 import {
     addDays, format, formatTimes, fromKey, isSameDay, startOfDay, startOfWeek, toKey
 } from "../dates.js";
@@ -137,15 +138,14 @@ export async function load() {
         const [first] = responses;
         state.results = responses.flatMap((r) => r.items).map(toEvent);
         counts = { upcoming: first.upcomingCount, past: first.pastCount };
-        state.error = null;
+        state.isLoading = false;
         hidePendingDeletes();
+        reportLoad("view");
     } catch (error) {
         if (id !== requestId) return;
-        state.error = error.message;
+        state.isLoading = false;
+        reportLoad("view", error);
     }
-
-    state.isLoading = false;
-    changed();
 }
 
 /** Listeden çıkılınca yoldaki yanıtlar takvimi etkilemesin. */

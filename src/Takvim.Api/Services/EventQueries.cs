@@ -18,7 +18,11 @@ public static class EventQueries
             .Include(e => e.Category)
             .Include(e => e.Series)
             .Include(e => e.Reminders)
-            .Where(e => e.Calendar.UserId == userId && !e.IsCancelled);
+            .OwnedBy(userId);
+
+    public static IQueryable<CalendarEvent> OwnedBy(
+        this IQueryable<CalendarEvent> events, int userId) =>
+        events.Where(e => e.Calendar.UserId == userId && !e.IsCancelled);
 
     /// <summary>
     /// [from, to) aralığıyla kesişebilecek kayıtlar. Bitiş hariç tutulur:

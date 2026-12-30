@@ -47,15 +47,12 @@ public class ApiProxyController : ControllerBase
         {
             response = await _http
                 .CreateClient("TakvimApi")
-                .SendAsync(request, ct);
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Takvim+ API'sine bağlanılamadı.");
-
-            return Problem(
-                title: "Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar dene.",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
+            _logger.LogError(ex, "Takvim+ API'sinden yanıt alınamadı.");
+            return ConnectionProblem(ex);
         }
 
         using (response)
@@ -65,16 +62,30 @@ public class ApiProxyController : ControllerBase
             if (response.StatusCode == HttpStatusCode.Unauthorized)
                 await HttpContext.SignOutAsync("WebCookie");
 
-            var body = await response.Content.ReadAsStringAsync(ct);
+            // Yanıt belleğe toplanmadan, geldikçe tarayıcıya aktarılır
+            Response.StatusCode = (int)response.StatusCode;
+            Response.ContentType = response.Content.Headers.ContentType?.ToString();
 
-            return body.Length == 0
-                ? StatusCode((int)response.StatusCode)
-                : new ContentResult
-                {
-                    StatusCode = (int)response.StatusCode,
-                    Content = body,
-                    ContentType = response.Content.Headers.ContentType?.ToString()
-                };
+            await response.Content.CopyToAsync(Response.Body, ct);
         }
+
+        return new EmptyResult();
+    }
+
+    private ObjectResult ConnectionProblem(HttpRequestException ex)
+    {
+        if (ex.StatusCode != HttpStatusCode.GatewayTimeout)
+        {
+            return Problem(
+                title: "Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar dene.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        // Yanıtı gelmeyen kayıt yapılmış olabilir; kullanıcı ikinci kez eklemesin
+        return Problem(
+            title: HttpMethods.IsGet(Request.Method)
+                ? "Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene."
+                : "Sunucu zamanında yanıt vermedi. Değişiklik kaydedilmiş olabilir, takvimi kontrol et.",
+            statusCode: StatusCodes.Status504GatewayTimeout);
     }
 }

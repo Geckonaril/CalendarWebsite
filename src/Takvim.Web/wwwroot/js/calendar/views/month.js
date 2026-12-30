@@ -1,5 +1,6 @@
 // Ay görünümü. Geniş ekranda etkinlikler günlerin içinde, telefonda ise
-// noktalarla gösterilir ve seçili günün etkinlikleri altta listelenir.
+// noktalarla gösterilir; seçili günün etkinlikleri altta, telefon yan
+// çevrilince sağda listelenir.
 
 import { classes, fill, h } from "../ui.js";
 import { colorOf, eventsBetween, eventsOn, holidaysOn, prefs, state } from "../state.js";
@@ -9,6 +10,7 @@ import { agendaItem } from "./agenda.js";
 import { dayFlags, dayNumber, draftStyle, eventChip, holidayLabel } from "./parts.js";
 
 const COMPACT_WIDTH = 620;
+const COMPACT_HEIGHT = 330; // yan çevrilmiş telefon
 const DAY_HEADER = 34; // hücrede gün numarasının kapladığı yükseklik
 
 /** Görünen günler; hafta sonu gizliyse haftalar beş gündür. */
@@ -22,7 +24,8 @@ export const range = (date) => {
 
 export function render(stage) {
     const weeks = weeksOf(state.date);
-    const isCompact = stage.clientWidth < COMPACT_WIDTH;
+    const isNarrow = stage.clientWidth < COMPACT_WIDTH;
+    const isCompact = isNarrow || stage.clientHeight < COMPACT_HEIGHT;
 
     const head = h("div", { class: "month-head" },
         h("div", { class: "month-cols" },
@@ -31,20 +34,22 @@ export function render(stage) {
     const root = h("div", {
         class: classes("month", {
             "is-compact": isCompact,
+            "is-split": isCompact && !isNarrow,
             "with-weeks": prefs.showWeekNumbers && !isCompact
         }),
         style: { "--cols": weeks[0].length }
     }, head);
 
     const body = h("div", { class: "month-body" });
-    root.append(body);
     fill(stage, root);
 
     if (isCompact) {
         body.append(...weeks.map(compactWeek));
-        root.append(dayList());
+        root.replaceChildren(h("div", { class: "month-days" }, head, body), dayList());
         return;
     }
+
+    root.append(body);
 
     // Kaç etkinlik satırı sığacağı gerçek yükseklikten hesaplanır
     body.append(...weeks.map(week));

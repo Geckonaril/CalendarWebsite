@@ -5,6 +5,7 @@ import { fill, h, icon, toast } from "../ui.js";
 import { api } from "../api.js";
 import { calendarOf, changed, prefs, setPrefs, state } from "../state.js";
 import { hidePendingDeletes, reloadAll, toEvent } from "../data.js";
+import { reportLoad } from "../connection.js";
 import { addDays, format, fromKey, toKey } from "../dates.js";
 import { describeRule } from "../recurrence.js";
 import { describeReminder } from "../reminders.js";
@@ -40,15 +41,14 @@ export async function load() {
             ...x, remindAt: new Date(x.remindAtUtc), event: toEvent(x.event)
         }));
         state.results = reminders.map((x) => x.event);
-        state.error = null;
+        state.isLoading = false;
         hidePendingDeletes();
+        reportLoad("view");
     } catch (error) {
         if (id !== requestId) return;
-        state.error = error.message;
+        state.isLoading = false;
+        reportLoad("view", error);
     }
-
-    state.isLoading = false;
-    changed();
 }
 
 export function leave() {

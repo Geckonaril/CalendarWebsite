@@ -1,4 +1,4 @@
-// Gün ve hafta görünümü: üstte tüm gün etkinlikleri, altta saat çizelgesi.
+// Gün, 3 gün ve hafta görünümü: üstte tüm gün etkinlikleri, altta saat çizelgesi.
 
 import { classes, fill, h, icon } from "../ui.js";
 import { eventsBetween, isLong, prefs, state } from "../state.js";
@@ -18,6 +18,17 @@ export const dayView = {
     days: (date) => [startOfDay(date)]
 };
 
+/** Telefonda yedi sütun dar kalır; üç günde başlıklar okunur. */
+export const threeDayView = {
+    days: (date) => {
+        const days = [];
+        for (let day = startOfDay(date); days.length < 3; day = addDays(day, 1)) {
+            if (prefs.showWeekends || !isWeekend(day)) days.push(day);
+        }
+        return days;
+    }
+};
+
 export const weekView = {
     days: (date) => {
         const first = startOfWeek(date, prefs.weekStart);
@@ -26,7 +37,7 @@ export const weekView = {
     }
 };
 
-for (const view of [dayView, weekView]) {
+for (const view of [dayView, threeDayView, weekView]) {
     view.range = (date) => {
         const days = view.days(date);
         return [days[0], addDays(days.at(-1), 1)];

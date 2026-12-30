@@ -3,4 +3,7 @@
     <Project Path="src/Takvim.Api/Takvim.Api.csproj" />
     <Project Path="src/Takvim.Web/Takvim.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Takvim.Tests/Takvim.Tests.csproj" />
+  </Folder>
 </Solution>

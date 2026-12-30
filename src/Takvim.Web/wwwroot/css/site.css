@@ -102,7 +102,8 @@
 body.app-body {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    min-height: 100dvh;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); /* çentik */
     margin: 0;
     background: var(--canvas);
     color: var(--ink);
@@ -147,6 +148,7 @@ button {
     position: sticky;
     top: 0;
     z-index: 20;
+    padding-top: env(safe-area-inset-top); /* ana ekrandan açılınca durum çubuğu */
     background: var(--surface);
     border-bottom: 1px solid var(--line);
 }
@@ -602,6 +604,8 @@ button {
     background: var(--surface);
     color: var(--ink);
     box-shadow: var(--shadow-2);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
 }
 
 .menu hr {
@@ -815,6 +819,99 @@ a.menu-item:hover {
     color: #FFFFFF;
 }
 
+/* ---------- Hata sayfası ---------- */
+
+.error-page {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    max-width: 440px;
+    margin: 9vh auto 0;
+    text-align: center;
+}
+
+.error-page > .icon {
+    width: 44px;
+    height: 44px;
+    color: var(--muted);
+    stroke-width: 1.4;
+}
+
+.error-page h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+}
+
+.error-page p {
+    margin: 0 0 8px;
+    color: var(--ink-2);
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.error-page small {
+    margin-top: 10px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Dokunmatik ekran: parmakla rahat basılan ölçüler ---------- */
+
+@media (pointer: coarse) {
+    .icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .icon-btn-sm {
+        width: 40px;
+        height: 40px;
+    }
+
+    .avatar {
+        width: 40px;
+        height: 40px;
+    }
+
+    .btn,
+    .menu-item,
+    .switch,
+    .radio-list label {
+        min-height: 44px;
+    }
+
+    .form-control,
+    .form-select {
+        min-height: 44px;
+    }
+
+    .switch,
+    .radio-list label {
+        align-items: center;
+    }
+
+    .segmented button,
+    .segmented-radio span {
+        padding-block: 10px;
+    }
+
+    .swatches {
+        gap: 12px;
+    }
+
+    .swatch {
+        width: 32px;
+        height: 32px;
+    }
+
+    .toast-msg button {
+        min-height: 40px;
+        padding-inline: 14px;
+    }
+}
+
 /* ---------- Dar ekranlar ---------- */
 
 @media (max-width: 640px) {
@@ -828,7 +925,7 @@ a.menu-item:hover {
     }
 
     .dialog-head {
-        padding: 14px 12px 8px 18px;
+        padding: calc(14px + env(safe-area-inset-top)) 12px 8px 18px;
     }
 
     .dialog-body {
@@ -836,7 +933,7 @@ a.menu-item:hover {
     }
 
     .dialog-foot {
-        padding: 12px 18px 14px;
+        padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
     }
 
     .toasts {

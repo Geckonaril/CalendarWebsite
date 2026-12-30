@@ -238,7 +238,7 @@ function placeMenu(el, anchor) {
     if (top + height > clientHeight - 8) top = rect.top - height - 4;
 
     el.style.left = `${Math.max(8, Math.min(left, clientWidth - width - 8))}px`;
-    el.style.top = `${Math.max(8, top)}px`;
+    el.style.top = `${Math.max(8, Math.min(top, clientHeight - height - 8))}px`;
 }
 
 function closeMenu() {

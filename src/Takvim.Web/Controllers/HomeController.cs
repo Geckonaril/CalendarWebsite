@@ -10,11 +10,25 @@ public class HomeController : Controller
     /// <summary>Takvim uygulaması. Görünüm ve tarih adres satırından okunur.</summary>
     public IActionResult Index() => View();
 
+    /// <summary>
+    /// Sunucu hatalarında ve içeriği boş hata yanıtlarında (404 gibi) gösterilen
+    /// sayfa. Durum kodu değişmez.
+    /// </summary>
     [AllowAnonymous]
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error() =>
-        View(new ErrorViewModel
-        {
-            RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier
-        });
+    public IActionResult Error(int? code) => View(code switch
+    {
+        StatusCodes.Status404NotFound => new ErrorPage(
+            "Sayfa bulunamadı",
+            "Adres yanlış yazılmış veya sayfa kaldırılmış olabilir."),
+
+        // Eskiden açık kalan veya başka hesapla girilen sekmedeki form
+        StatusCodes.Status400BadRequest => new ErrorPage(
+            "Bu sayfanın süresi doldu",
+            "Güvenliğin için işlem yapılmadı. Sayfayı yeniden açıp tekrar dene."),
+
+        _ => new ErrorPage(
+            "Bir sorun oluştu",
+            "İsteğin tamamlanamadı. Sayfayı yenilemeyi dene; sorun sürerse biraz sonra tekrar gel.",
+            Activity.Current?.Id ?? HttpContext.TraceIdentifier)
+    });
 }
