@@ -1,4 +1,4 @@
-@model Takvim.Web.Controllers.LoginForm
+@model LoginForm
 
 @{
     ViewData["Title"] = "Giriş Yap";
@@ -60,12 +60,10 @@
                 </div>
 
                 <div class="auth-field">
-                    <div class="auth-label-row">
-                        <label asp-for="Password"
-                               class="form-label">
-                            Parola
-                        </label>
-                    </div>
+                    <label asp-for="Password"
+                           class="form-label">
+                        Parola
+                    </label>
 
                     <input asp-for="Password"
                            class="form-control"
@@ -75,11 +73,24 @@
                     <span asp-validation-for="Password"></span>
                 </div>
 
+                <label class="switch auth-remember">
+                    <input type="checkbox" role="switch" asp-for="RememberMe" />
+                    <span>Beni hatırla <small>Bu cihazda 30 gün oturumun açık kalır</small></span>
+                </label>
+
                 <button type="submit"
                         class="btn btn-primary auth-submit">
                     Giriş yap
                 </button>
             </form>
+
+            <details class="auth-help">
+                <summary>Parolanı mı unuttun?</summary>
+                <p>
+                    Yöneticinden parola sıfırlama bağlantısı iste.
+                    Bağlantıyı açınca yeni parolanı kendin belirlersin.
+                </p>
+            </details>
 
             <p class="auth-switch">
                 Henüz hesabın yok mu?

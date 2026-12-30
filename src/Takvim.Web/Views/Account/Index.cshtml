@@ -1,0 +1,104 @@
+@using System.Security.Claims
+@model List<CalendarSummary>
+
+@{
+    Layout = "_AccountLayout";
+    ViewData["Title"] = "Hesabım";
+
+    var name = User.Identity!.Name!;
+    var isAdmin = User.IsInRole("Admin");
+}
+
+<header class="user-head">
+    <span class="avatar avatar-lg" aria-hidden="true">@DisplayName.GetInitials(name)</span>
+    <div>
+        <h1>@name</h1>
+        <span>@User.FindFirstValue(ClaimTypes.Email)</span>
+    </div>
+    @if (isAdmin)
+    {
+        <span class="badge-tag is-admin">
+            <svg class="icon"><use href="#i-shield" /></svg>
+            Yönetici
+        </span>
+    }
+</header>
+
+<section class="panel actions">
+    <h2>Hesap bilgileri</h2>
+
+    <div class="action-row">
+        <div>
+            <b>Ad soyad</b>
+            <small>@name</small>
+        </div>
+        <a class="btn btn-outline" asp-action="EditName" aria-label="Adını değiştir">Değiştir</a>
+    </div>
+
+    <div class="action-row">
+        <div>
+            <b>Parola</b>
+            <small>Değiştirince diğer cihazlardaki oturumların kapanır.</small>
+        </div>
+        <a class="btn btn-outline" asp-action="ChangePassword" aria-label="Parolanı değiştir">Değiştir</a>
+    </div>
+</section>
+
+<section class="panel actions">
+    <h2>Takvimlerini indir</h2>
+    <p class="actions-note">
+        Etkinliklerini .ics dosyası olarak al; Google Takvim'e, Outlook'a veya telefonunun
+        takvimine aktarabilirsin.
+    </p>
+
+    <div class="action-row">
+        <div>
+            <b>Bütün takvimler</b>
+            <small>@Model.Sum(x => x.EventCount).ToString("N0") etkinlik, tek dosyada</small>
+        </div>
+        <a class="btn btn-outline" asp-action="Export" aria-label="Bütün takvimleri indir">
+            <svg class="icon"><use href="#i-download" /></svg>
+            İndir
+        </a>
+    </div>
+
+    @if (Model.Count > 1)
+    {
+        @foreach (var calendar in Model)
+        {
+            <div class="action-row">
+                <svg class="color-dot" aria-hidden="true"><rect width="100%" height="100%" fill="@calendar.ColorHex" /></svg>
+                <div>
+                    <b>@calendar.Name</b>
+                    <small>@calendar.EventCount.ToString("N0") etkinlik</small>
+                </div>
+                <a class="btn btn-ghost" asp-action="Export" asp-route-calendarId="@calendar.Id"
+                   aria-label="@calendar.Name takvimini indir">
+                    <svg class="icon"><use href="#i-download" /></svg>
+                    İndir
+                </a>
+            </div>
+        }
+    }
+</section>
+
+<section class="panel actions">
+    <h2>Hesabını sil</h2>
+
+    @if (isAdmin)
+    {
+        <p class="actions-note">
+            Yönetici hesabı silinemez. Hesabını silmek istersen önce başka bir yönetici yetkini almalı.
+        </p>
+    }
+    else
+    {
+        <div class="action-row">
+            <div>
+                <b>Hesap ve bütün veriler</b>
+                <small>Takvimlerin, etkinliklerin ve kategorilerin kalıcı olarak silinir.</small>
+            </div>
+            <a class="btn btn-danger-soft" asp-action="Delete">Hesabımı sil</a>
+        </div>
+    }
+</section>

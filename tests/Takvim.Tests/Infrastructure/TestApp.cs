@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Takvim.Api.Contracts;
-using Takvim.Api.Controllers;
 using Takvim.Api.Data;
 using Takvim.Web.Controllers;
 
@@ -61,11 +60,12 @@ public class TestApp : IAsyncLifetime
 
     public Task<ApiUserClient> LoginAsAdminAsync() => LoginAsync(AdminEmail);
 
-    public async Task<ApiUserClient> LoginAsync(string email)
+    public async Task<ApiUserClient> LoginAsync(
+        string email, string password = Password, bool rememberMe = false)
     {
         var http = Api.CreateClient();
         using var response = await http.PostAsJsonAsync(
-            "/api/account/login", new LoginRequest(email, Password));
+            "/api/account/login", new LoginRequest(email, password, rememberMe));
         response.EnsureSuccessStatusCode();
 
         return new ApiUserClient(

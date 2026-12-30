@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -20,14 +21,18 @@ public class JwtOptions
 
     public int ExpiresMinutes { get; set; } = 480;
 
+    /// <summary>"Beni hatırla" seçilen oturumun süresi (gün).</summary>
+    public int RememberDays { get; set; } = 30;
+
     public SymmetricSecurityKey GetSigningKey() =>
         new(Encoding.UTF8.GetBytes(Key));
 }
 
-public record AccessToken(string Token, DateTime ExpiresAtUtc);
-
 public class TokenService
 {
+    /// <summary>Token'ın hangi parolayla alındığını gösteren claim.</summary>
+    public const string StampClaim = "stamp";
+
     private readonly JwtOptions _options;
 
     public TokenService(IOptions<JwtOptions> options)
@@ -35,16 +40,27 @@ public class TokenService
         _options = options.Value;
     }
 
-    public AccessToken Create(AppUser user, IEnumerable<string> roles)
-    {
-        var expires = DateTime.UtcNow.AddMinutes(_options.ExpiresMinutes);
+    public DateTime GetExpiry(bool rememberMe) => rememberMe
+        ? DateTime.UtcNow.AddDays(_options.RememberDays)
+        : DateTime.UtcNow.AddMinutes(_options.ExpiresMinutes);
 
+    /// <summary>
+    /// Kullanıcının SecurityStamp'inin özeti. Parola değişince bu değer de
+    /// değişir ve <see cref="Infrastructure.SessionEvents"/> eski token'ları reddeder.
+    /// </summary>
+    public static string GetStamp(string? securityStamp) =>
+        Convert.ToHexString(SHA256.HashData(
+            Encoding.UTF8.GetBytes(securityStamp ?? "")))[..16];
+
+    public string Create(AppUser user, IEnumerable<string> roles, DateTime expiresAtUtc)
+    {
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(JwtRegisteredClaimNames.Name, user.Name),
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(StampClaim, GetStamp(user.SecurityStamp))
         };
 
         claims.AddRange(roles.Select(r => new Claim("role", r)));
@@ -53,13 +69,11 @@ public class TokenService
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: claims,
-            expires: expires,
+            expires: expiresAtUtc,
             signingCredentials: new SigningCredentials(
                 _options.GetSigningKey(),
                 SecurityAlgorithms.HmacSha256));
 
-        return new AccessToken(
-            new JwtSecurityTokenHandler().WriteToken(token),
-            expires);
+        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

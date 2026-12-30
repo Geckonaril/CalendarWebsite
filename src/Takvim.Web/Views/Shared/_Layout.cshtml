@@ -6,10 +6,6 @@
     var isApp = ViewData["App"] is true;
 
     var userName = User.Identity?.Name ?? "";
-    var initials = string.Concat(userName
-        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-        .Take(2)
-        .Select(x => char.ToUpper(x[0])));
 }
 
 <!DOCTYPE html>
@@ -66,7 +62,7 @@
                             class="avatar"
                             popovertarget="userMenu"
                             aria-label="Hesap menüsü: @userName">
-                        @initials
+                        @DisplayName.GetInitials(userName)
                     </button>
 
                     <div id="userMenu" class="menu user-menu" popover>
@@ -79,6 +75,11 @@
                                 <span class="role-badge">Yönetici</span>
                             }
                         </div>
+
+                        <a class="menu-item" asp-controller="Account" asp-action="Index">
+                            <svg class="icon"><use href="#i-user" /></svg>
+                            Hesabım
+                        </a>
 
                         @if (isApp)
                         {

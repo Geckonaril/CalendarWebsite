@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Takvim.Api.Contracts;
-using Takvim.Api.Controllers;
 using Takvim.Tests.Infrastructure;
 
 namespace Takvim.Tests;
@@ -17,6 +16,7 @@ public class AccessControlTests(TestApp app) : IClassFixture<TestApp>
     [
         "GET /api/health/database",
         "POST /api/account/login",
+        "POST /api/account/password-reset",
         "POST /api/account/register"
     ];
 

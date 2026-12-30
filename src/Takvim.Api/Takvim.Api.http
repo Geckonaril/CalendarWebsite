@@ -16,6 +16,25 @@ Content-Type: application/json
 ###
 @token = BURAYA_TOKEN
 
+### Adını değiştir
+PUT {{Takvim.Api_HostAddress}}/api/account/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Deniz Yılmaz"
+}
+
+### Parolayı değiştir — eski token'lar geçersiz olur, yanıttaki yenisini kullanın
+PUT {{Takvim.Api_HostAddress}}/api/account/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "currentPassword": "Parola123",
+  "newPassword": "YeniParola1"
+}
+
 ### Etkinlikleri listele (isteğe bağlı tarih aralığı)
 GET {{Takvim.Api_HostAddress}}/api/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z
 Authorization: Bearer {{token}}
@@ -53,6 +72,10 @@ Content-Type: application/json
 
 ### Takvimleri listele
 GET {{Takvim.Api_HostAddress}}/api/calendars
+Authorization: Bearer {{token}}
+
+### Bütün takvimleri .ics dosyası olarak indir
+GET {{Takvim.Api_HostAddress}}/api/calendars/export
 Authorization: Bearer {{token}}
 
 ### Takvim oluştur

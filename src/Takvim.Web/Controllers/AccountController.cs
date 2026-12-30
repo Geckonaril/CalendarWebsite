@@ -1,105 +1,34 @@
-using System.ComponentModel.DataAnnotations;
-using System.Net.Http.Json;
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Takvim.Web.Infrastructure;
+using Takvim.Web.Models;
 using Takvim.Web.Services;
 
 namespace Takvim.Web.Controllers;
 
-public class RegisterForm
+/// <summary>Kayıt, giriş, çıkış ve kullanıcının kendi hesabı.</summary>
+public class AccountController : ApiPageController
 {
-    [Required(ErrorMessage = "Adını gir.")]
-    [StringLength(100, ErrorMessage = "Ad en fazla 100 karakter olabilir.")]
-    public string Name { get; set; } = "";
+    private readonly AccountApiClient _api;
 
-    [Required(ErrorMessage = "E-posta adresini gir.")]
-    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi gir.")]
-    public string Email { get; set; } = "";
-
-    [Required(ErrorMessage = "Bir parola belirle.")]
-    [MinLength(8, ErrorMessage = "Parola en az 8 karakter olmalı.")]
-    [DataType(DataType.Password)]
-    public string Password { get; set; } = "";
-
-    [Required(ErrorMessage = "Parolanı tekrar gir.")]
-    [Compare(nameof(Password), ErrorMessage = "Parolalar aynı değil.")]
-    [DataType(DataType.Password)]
-    public string ConfirmPassword { get; set; } = "";
-}
-
-public class LoginForm
-{
-    [Required(ErrorMessage = "E-posta adresini gir.")]
-    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi gir.")]
-    public string Email { get; set; } = "";
-
-    [Required(ErrorMessage = "Parolanı gir.")]
-    [DataType(DataType.Password)]
-    public string Password { get; set; } = "";
-}
-
-public record ApiUser(
-    int Id,
-    string Name,
-    string Email,
-    string Role,
-    string AccessToken,
-    DateTime ExpiresAtUtc);
-
-public class AccountController : Controller
-{
-    private const string ApiUnavailable =
-        "Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar dene.";
-
-    private readonly IHttpClientFactory _http;
-    private readonly ILogger<AccountController> _logger;
-
-    public AccountController(
-        IHttpClientFactory http,
-        ILogger<AccountController> logger)
+    public AccountController(AccountApiClient api)
     {
-        _http = http;
-        _logger = logger;
+        _api = api;
     }
+
+    // ---------- Kayıt ve giriş ----------
 
     [AllowAnonymous, HttpGet]
     public IActionResult Register() => View(new RegisterForm());
 
-    [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterForm form)
-    {
-        if (!ModelState.IsValid)
-            return View(form);
-
-        var client = _http.CreateClient("TakvimApi");
-
-        try
-        {
-            var response = await client.PostAsJsonAsync(
-                "/api/account/register",
-                new { form.Name, form.Email, form.Password });
-
-            if (!response.IsSuccessStatusCode)
-            {
-                foreach (var error in await ReadErrorsAsync(response))
-                    ModelState.AddModelError("", error);
-
-                return View(form);
-            }
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "Kayıt sırasında API'ye bağlanılamadı.");
-            ModelState.AddModelError("", ApiUnavailable);
-            return View(form);
-        }
-
-        TempData["Success"] = "Hesabın oluşturuldu. Şimdi giriş yapabilirsin.";
-        return RedirectToAction(nameof(Login));
-    }
+    [AllowAnonymous, HttpPost]
+    public Task<IActionResult> Register(RegisterForm form) => SaveAsync(
+        form,
+        () => _api.RegisterAsync(form),
+        "Hesabın oluşturuldu. Şimdi giriş yapabilirsin.",
+        RedirectToAction(nameof(Login)));
 
     /// <param name="reason">Oturum kendiliğinden kapandıysa nedeni.</param>
     [AllowAnonymous, HttpGet]
@@ -108,6 +37,7 @@ public class AccountController : Controller
         ViewData["Notice"] = reason switch
         {
             "expired" => "Oturumunun süresi doldu. Yeniden giriş yap.",
+            "password" => "Parolan değiştirildiği için oturumun kapatıldı. Yeni parolanla giriş yap.",
             "suspended" => "Hesabın askıya alındığı için oturumun kapatıldı. Yöneticiyle iletişime geç.",
             "removed" => "Hesabın silindiği için oturumun kapatıldı.",
             _ => null
@@ -116,64 +46,27 @@ public class AccountController : Controller
         return View(new LoginForm());
     }
 
-    [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
+    [AllowAnonymous, HttpPost]
     public async Task<IActionResult> Login(LoginForm form, string? returnUrl)
     {
         if (!ModelState.IsValid)
             return View(form);
 
-        var client = _http.CreateClient("TakvimApi");
-        ApiUser? user;
-
         try
         {
-            var response = await client.PostAsJsonAsync(
-                "/api/account/login",
-                new { form.Email, form.Password });
-
-            if (!response.IsSuccessStatusCode)
-            {
-                // Hatalı parola, askıya alınmış hesap veya çok fazla deneme
-                var problem = await ApiProblem.ReadAsync(response);
-                ModelState.AddModelError("", problem?.Title ?? ApiUnavailable);
-                return View(form);
-            }
-
-            user = await response.Content
-                .ReadFromJsonAsync<ApiUser>();
+            await SignInAsync(await _api.LoginAsync(form), form.RememberMe);
+        }
+        catch (ApiRequestException ex)
+        {
+            // Hatalı parola, askıya alınmış hesap veya çok fazla deneme
+            ModelState.AddModelError("", ex.Message);
+            return View(form);
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Giriş sırasında API'ye bağlanılamadı.");
-            ModelState.AddModelError("", ApiUnavailable);
+            ModelState.AddModelError("", ApiConnectionHandler.Describe(ex, isChange: false));
             return View(form);
         }
-
-        if (user is null || string.IsNullOrEmpty(user.AccessToken))
-        {
-            ModelState.AddModelError("", ApiUnavailable);
-            return View(form);
-        }
-
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.Name),
-            new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, user.Role),
-            new(ApiTokenHandler.TokenClaimType, user.AccessToken)
-        };
-
-        var identity = new ClaimsIdentity(claims, "WebCookie");
-
-        // Web oturumu, API token'ı ile aynı anda sona erer.
-        await HttpContext.SignInAsync(
-            "WebCookie",
-            new ClaimsPrincipal(identity),
-            new AuthenticationProperties
-            {
-                ExpiresUtc = user.ExpiresAtUtc
-            });
 
         // Yalnızca site içi adreslere dönülür (açık yönlendirme koruması)
         return Url.IsLocalUrl(returnUrl)
@@ -181,7 +74,7 @@ public class AccountController : Controller
             : RedirectToAction("Index", "Home");
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync("WebCookie");
@@ -191,40 +84,111 @@ public class AccountController : Controller
     [AllowAnonymous, HttpGet]
     public IActionResult AccessDenied() => View();
 
-    /// <summary>
-    /// API'nin hata yanıtındaki mesajları okur. "errors" alanı düz bir liste
-    /// veya alan adına göre gruplanmış (ValidationProblemDetails) olabilir.
-    /// </summary>
-    private async Task<List<string>> ReadErrorsAsync(HttpResponseMessage response)
+    // ---------- Unutulan parola ----------
+
+    /// <summary>Yöneticinin oluşturduğu bağlantı.</summary>
+    [AllowAnonymous, HttpGet]
+    public IActionResult ResetPassword(int user, string? code) =>
+        View(new ResetPasswordForm { UserId = user, Code = code ?? "" });
+
+    [AllowAnonymous, HttpPost]
+    public Task<IActionResult> ResetPassword(ResetPasswordForm form) => SaveAsync(
+        form,
+        () => _api.ResetPasswordAsync(form),
+        "Parolan değiştirildi. Yeni parolanla giriş yapabilirsin.",
+        RedirectToAction(nameof(Login)));
+
+    // ---------- Hesabım ----------
+
+    [HttpGet]
+    public async Task<IActionResult> Index() =>
+        View(await _api.GetCalendarsAsync());
+
+    [HttpGet]
+    public IActionResult EditName() =>
+        View(new ProfileForm { Name = User.Identity!.Name! });
+
+    [HttpPost]
+    public Task<IActionResult> EditName(ProfileForm form) => SaveAsync(
+        form,
+        () => _api.RenameAsync(form.Name),
+        "Adın değiştirildi.",
+        RedirectToAction(nameof(Index)));
+
+    [HttpGet]
+    public IActionResult ChangePassword() => View(new ChangePasswordForm());
+
+    [HttpPost]
+    public Task<IActionResult> ChangePassword(ChangePasswordForm form) => SaveAsync(
+        form,
+        async () =>
+        {
+            var session = await HttpContext.AuthenticateAsync("WebCookie");
+
+            await SignInAsync(
+                await _api.ChangePasswordAsync(form),
+                session.Properties?.IsPersistent == true);
+        },
+        "Parolan değiştirildi. Diğer cihazlardaki oturumların kapatıldı.",
+        RedirectToAction(nameof(Index)));
+
+    [HttpGet]
+    public async Task<IActionResult> Export(int? calendarId)
     {
-        var messages = new List<string>();
+        var file = await _api.ExportAsync(calendarId);
+        return File(file.Content, "text/calendar", file.Name);
+    }
 
-        try
-        {
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+    [HttpGet]
+    public async Task<IActionResult> Delete() => View(await PrepareDeleteAsync());
 
-            if (body.TryGetProperty("errors", out var errors))
+    [HttpPost]
+    public async Task<IActionResult> Delete(DeleteAccountForm form)
+    {
+        await PrepareDeleteAsync();
+
+        return await SaveAsync(
+            form,
+            async () =>
             {
-                var items = errors.ValueKind == JsonValueKind.Object
-                    ? errors.EnumerateObject().SelectMany(x => x.Value.EnumerateArray())
-                    : errors.EnumerateArray();
+                await _api.DeleteAsync(form.Password);
+                await HttpContext.SignOutAsync("WebCookie");
+            },
+            "Hesabın ve bütün verilerin silindi.",
+            RedirectToAction(nameof(Login)));
+    }
 
-                messages.AddRange(items.Select(x => x.GetString()!));
-            }
-            else if (body.TryGetProperty("title", out var title))
-            {
-                messages.Add(title.GetString()!);
-            }
-        }
-        catch (JsonException ex)
+    /// <summary>Silmeden önce nelerin gideceği gösterilir.</summary>
+    private async Task<DeleteAccountForm> PrepareDeleteAsync()
+    {
+        ViewData["Calendars"] = await _api.GetCalendarsAsync();
+        return new DeleteAccountForm();
+    }
+
+    // ---------- Oturum ----------
+
+    /// <summary>
+    /// Web oturumunu açar. Çerez, API token'ı ile aynı anda sona erer;
+    /// isPersistent değilse tarayıcı kapanınca silinir.
+    /// </summary>
+    private Task SignInAsync(ApiSession session, bool isPersistent)
+    {
+        var claims = new List<Claim>
         {
-            _logger.LogError(ex,
-                "Kayıt yanıtı okunamadı ({StatusCode}).", (int)response.StatusCode);
-        }
+            new(ClaimTypes.NameIdentifier, session.Id.ToString()),
+            new(ClaimTypes.Name, session.Name),
+            new(ClaimTypes.Email, session.Email),
+            new(ClaimTypes.Role, session.Role),
+            new(ApiTokenHandler.TokenClaimType, session.AccessToken)
+        };
 
-        if (messages.Count == 0)
-            messages.Add("Kayıt tamamlanamadı. Biraz sonra tekrar dene.");
-
-        return messages;
+        return HttpContext.SignInAsync(
+            "WebCookie",
+            new ClaimsPrincipal(new ClaimsIdentity(claims, "WebCookie")),
+            new AuthenticationProperties
+            {
+                IsPersistent = isPersistent,
+                ExpiresUtc = session.ExpiresAtUtc
+            });
     }
 }

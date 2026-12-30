@@ -1,0 +1,16 @@
+@* Bir önceki sayfada yapılan işlemin sonucu *@
+@if (TempData["Success"] is string success)
+{
+    <p class="flash" role="status">
+        <svg class="icon"><use href="#i-check" /></svg>
+        @success
+    </p>
+}
+
+@if (TempData["Error"] is string error)
+{
+    <p class="flash is-error" role="alert">
+        <svg class="icon"><use href="#i-alert" /></svg>
+        @error
+    </p>
+}

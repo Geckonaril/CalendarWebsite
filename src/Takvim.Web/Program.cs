@@ -54,6 +54,7 @@ builder.Services
     .AddHttpMessageHandler<ApiTokenHandler>()
     .AddHttpMessageHandler<ApiConnectionHandler>();
 
+builder.Services.AddScoped<AccountApiClient>();
 builder.Services.AddScoped<AdminApiClient>();
 
 // AJAX istekleri antiforgery token'ı bu başlıkla gönderir

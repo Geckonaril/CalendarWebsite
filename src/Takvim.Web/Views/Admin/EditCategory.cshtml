@@ -12,13 +12,15 @@
     Hazır kategoriler
 </a>
 
-<form class="panel admin-form" method="post">
+<form class="panel page-form" method="post">
     <h1>@ViewData["Title"]</h1>
 
     @if (!isNew)
     {
         <p class="panel-note">Değişiklik bütün kullanıcıların takviminde görünür.</p>
     }
+
+    <div asp-validation-summary="ModelOnly" role="alert"></div>
 
     <div class="field">
         <label asp-for="Name">Ad</label>

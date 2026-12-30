@@ -1673,6 +1673,11 @@ body.resizing {
     margin-top: 16px;
 }
 
+/* Tarih ve saatler tek satıra sığar; ekran ölçeği %150'yken de pay kalır */
+.quick-create {
+    width: 408px;
+}
+
 .quick-create form {
     display: grid;
     gap: 12px;

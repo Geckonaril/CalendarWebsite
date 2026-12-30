@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Takvim.Api.Models;
 
 namespace Takvim.Api.Data;
@@ -14,13 +15,9 @@ public static class DatabaseStartup
 
         await EnsureMigratedAsync(services.GetRequiredService<AppDbContext>());
         await EnsureRolesAsync(services.GetRequiredService<RoleManager<IdentityRole<int>>>());
-
-        if (app.Environment.IsDevelopment())
-        {
-            await EnsureAdminAsync(
-                services.GetRequiredService<UserManager<AppUser>>(),
-                app.Configuration, app.Logger);
-        }
+        await EnsureAdminAsync(
+            services.GetRequiredService<UserManager<AppUser>>(),
+            app.Configuration, app.Logger);
     }
 
     /// <summary>
@@ -29,9 +26,21 @@ public static class DatabaseStartup
     /// </summary>
     private static async Task EnsureMigratedAsync(AppDbContext db)
     {
-        var pending = await db.Database.GetPendingMigrationsAsync();
+        List<string> pending;
 
-        if (pending.Any())
+        try
+        {
+            pending = [.. await db.Database.GetPendingMigrationsAsync()];
+        }
+        catch (NpgsqlException ex)
+        {
+            throw new InvalidOperationException(
+                "Veritabanına bağlanılamadı. PostgreSQL'in çalıştığını ve " +
+                "ConnectionStrings:DefaultConnection ayarındaki parolayı kontrol edin. " +
+                $"PostgreSQL'in yanıtı: {ex.Message}", ex);
+        }
+
+        if (pending.Count > 0)
         {
             throw new InvalidOperationException(
                 "Veritabanı güncel değil. Deponun ana klasöründe " +

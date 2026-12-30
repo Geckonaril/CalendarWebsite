@@ -1,8 +1,5 @@
-using System.Net;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 using Takvim.Web.Models;
 using Takvim.Web.Services;
 
@@ -13,8 +10,7 @@ namespace Takvim.Web.Controllers;
 /// yöneticilere açık adreslerinden gelir.
 /// </summary>
 [Authorize(Roles = "Admin")]
-[AutoValidateAntiforgeryToken]
-public class AdminController : Controller
+public class AdminController : ApiPageController
 {
     private readonly AdminApiClient _api;
 
@@ -56,6 +52,23 @@ public class AdminController : Controller
     public Task<IActionResult> SetStatus(int id, bool isActive) => RunAsync(
         () => _api.SetActiveAsync(id, isActive),
         isActive ? "Hesap yeniden açıldı." : "Hesap askıya alındı, açık oturumları kapandı.",
+        RedirectToAction(nameof(UserDetails), new { id }));
+
+    /// <summary>
+    /// Parola sıfırlama bağlantısı oluşturur. Bağlantı saklanmaz, yönlendirilen
+    /// sayfada yalnızca bir kez gösterilir.
+    /// </summary>
+    [HttpPost]
+    public Task<IActionResult> CreatePasswordReset(int id) => RunAsync(
+        async () =>
+        {
+            var reset = await _api.CreatePasswordResetAsync(id);
+
+            TempData["ResetLink"] = Url.Action(
+                "ResetPassword", "Account",
+                new { user = reset.UserId, code = reset.Code }, Request.Scheme);
+        },
+        "Parola sıfırlama bağlantısı hazır.",
         RedirectToAction(nameof(UserDetails), new { id }));
 
     [HttpPost]
@@ -128,93 +141,4 @@ public class AdminController : Controller
         () => _api.DeleteAnnouncementAsync(id),
         "Duyuru kaldırıldı.",
         RedirectToAction(nameof(Announcements)));
-
-    // ---------- Ortak akışlar ----------
-
-    /// <summary>İşlemi yapar, sonucunu yönlendirilen sayfada bildirir.</summary>
-    private async Task<IActionResult> RunAsync(
-        Func<Task> action, string success, IActionResult next)
-    {
-        try
-        {
-            await action();
-            TempData["Success"] = success;
-        }
-        catch (ApiRequestException ex) when (ex.StatusCode is
-            HttpStatusCode.Conflict or HttpStatusCode.NotFound)
-        {
-            TempData["Error"] = ex.Message;
-        }
-
-        return next;
-    }
-
-    /// <summary>Formu kaydeder; hata varsa ilgili alanların altında gösterir.</summary>
-    private async Task<IActionResult> SaveAsync(
-        object form, Func<Task> save, string success, IActionResult next)
-    {
-        if (!ModelState.IsValid)
-            return View(form);
-
-        try
-        {
-            return await RunAsync(save, success, next);
-        }
-        catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
-        {
-            foreach (var (field, messages) in ex.Errors)
-                ModelState.AddModelError(field, messages[0]);
-
-            return View(form);
-        }
-    }
-
-    // ---------- API hataları ----------
-
-    /// <summary>
-    /// Sayfa hazırlanırken oluşan API hatalarını karşılar: oturum bittiyse
-    /// girişe, yetki alındıysa erişim engeli sayfasına gidilir.
-    /// </summary>
-    public override async Task OnActionExecutionAsync(
-        ActionExecutingContext context, ActionExecutionDelegate next)
-    {
-        var executed = await next();
-
-        IActionResult? result = executed.Exception switch
-        {
-            ApiRequestException { StatusCode: HttpStatusCode.Unauthorized } ex =>
-                await SignOutAsync(ex.Reason),
-
-            ApiRequestException { StatusCode: HttpStatusCode.Forbidden } =>
-                RedirectToAction("AccessDenied", "Account"),
-
-            ApiRequestException { StatusCode: HttpStatusCode.NotFound } ex =>
-                BackToPanel(ex.Message),
-
-            ApiRequestException { StatusCode: HttpStatusCode.BadRequest } ex =>
-                BackToPanel(ex.Message),
-
-            HttpRequestException => View("Unavailable"),
-
-            _ => null
-        };
-
-        if (result is not null)
-        {
-            executed.Result = result;
-            executed.ExceptionHandled = true;
-        }
-    }
-
-    private async Task<IActionResult> SignOutAsync(string? reason)
-    {
-        await HttpContext.SignOutAsync("WebCookie");
-        return RedirectToAction("Login", "Account", new { reason });
-    }
-
-    private RedirectToActionResult BackToPanel(string message)
-    {
-        TempData["Error"] = message;
-        return RedirectToAction(nameof(Index));
-    }
 }

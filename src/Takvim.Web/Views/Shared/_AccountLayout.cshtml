@@ -1,0 +1,33 @@
+@* Hesabım sayfaları *@
+@{
+    Layout = "_Layout";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages.css" />
+}
+
+<div class="page">
+    @if (ViewData["IsForm"] is true)
+    {
+        <a class="crumb" asp-controller="Account" asp-action="Index">
+            <svg class="icon"><use href="#i-left" /></svg>
+            Hesabım
+        </a>
+    }
+    else
+    {
+        <a class="crumb" asp-controller="Home" asp-action="Index">
+            <svg class="icon"><use href="#i-back" /></svg>
+            Takvime dön
+        </a>
+    }
+
+    <partial name="_Flash" />
+
+    @RenderBody()
+</div>
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

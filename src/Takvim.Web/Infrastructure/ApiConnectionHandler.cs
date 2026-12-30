@@ -17,6 +17,17 @@ public class ApiConnectionHandler : DelegatingHandler
             configuration.GetValue("ApiTimeoutSeconds", 15));
     }
 
+    /// <summary>
+    /// Kullanıcıya gösterilecek açıklama. Yanıtı gelmeyen değişiklik yapılmış
+    /// olabilir; kullanıcı aynı kaydı ikinci kez eklemesin diye söylenir.
+    /// </summary>
+    public static string Describe(HttpRequestException ex, bool isChange) =>
+        ex.StatusCode != HttpStatusCode.GatewayTimeout
+            ? "Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar dene."
+            : isChange
+                ? "Sunucu zamanında yanıt vermedi. Değişiklik kaydedilmiş olabilir, kontrol et."
+                : "Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene.";
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {

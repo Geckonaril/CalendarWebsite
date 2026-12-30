@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Takvim.Web.Infrastructure;
 
 namespace Takvim.Web.Controllers;
 
@@ -52,7 +53,13 @@ public class ApiProxyController : ControllerBase
         catch (HttpRequestException ex)
         {
             _logger.LogError(ex, "Takvim+ API'sinden yanıt alınamadı.");
-            return ConnectionProblem(ex);
+
+            return Problem(
+                title: ApiConnectionHandler.Describe(
+                    ex, isChange: !HttpMethods.IsGet(Request.Method)),
+                statusCode: ex.StatusCode == HttpStatusCode.GatewayTimeout
+                    ? StatusCodes.Status504GatewayTimeout
+                    : StatusCodes.Status503ServiceUnavailable);
         }
 
         using (response)
@@ -70,22 +77,5 @@ public class ApiProxyController : ControllerBase
         }
 
         return new EmptyResult();
-    }
-
-    private ObjectResult ConnectionProblem(HttpRequestException ex)
-    {
-        if (ex.StatusCode != HttpStatusCode.GatewayTimeout)
-        {
-            return Problem(
-                title: "Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar dene.",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        // Yanıtı gelmeyen kayıt yapılmış olabilir; kullanıcı ikinci kez eklemesin
-        return Problem(
-            title: HttpMethods.IsGet(Request.Method)
-                ? "Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene."
-                : "Sunucu zamanında yanıt vermedi. Değişiklik kaydedilmiş olabilir, takvimi kontrol et.",
-            statusCode: StatusCodes.Status504GatewayTimeout);
     }
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using Takvim.Web.Services;
 
 namespace Takvim.Web.Models;
 
@@ -16,13 +17,12 @@ public record AdminUser(
     [JsonIgnore]
     public bool IsAdmin => Role == "Admin";
 
-    /// <summary>Adın baş harfleri; resim yerine gösterilir.</summary>
     [JsonIgnore]
-    public string Initials => string.Concat(Name
-        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-        .Take(2)
-        .Select(x => char.ToUpper(x[0])));
+    public string Initials => DisplayName.GetInitials(Name);
 }
+
+/// <summary>Bağlantıya yazılan tek kullanımlık kod.</summary>
+public record PasswordReset(int UserId, string Code);
 
 public record PagedList<T>(List<T> Items, int Page, int PageSize, int TotalCount)
 {

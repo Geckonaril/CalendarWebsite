@@ -1,0 +1,264 @@
+/* Takvim+ — Takvim dışındaki sayfalar (Hesabım ve yönetici paneli) */
+
+.page {
+    max-width: 680px;
+    margin: 0 auto;
+}
+
+.page .panel + .panel {
+    margin-top: 16px;
+}
+
+.page .page-form {
+    max-width: none;
+}
+
+/* ---------- Paneller ---------- */
+
+.panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+}
+
+.panel > header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px 8px;
+}
+
+.panel h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.panel > header a {
+    color: var(--brand-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.panel-empty {
+    margin: 0;
+    padding: 20px;
+    color: var(--muted);
+    line-height: 1.55;
+}
+
+.panel.panel-empty {
+    padding: 44px 20px;
+    text-align: center;
+}
+
+.panel-note {
+    margin: 10px 4px 22px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.panel-note a,
+.panel-empty a:not(.btn) {
+    color: var(--brand-ink);
+    font-weight: 600;
+}
+
+/* ---------- Bildirim ve rozetler ---------- */
+
+.flash {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 11px 15px;
+    border-radius: var(--radius);
+    background: var(--success-soft);
+    color: var(--success);
+    font-weight: 550;
+}
+
+.flash.is-error {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.badge-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px 2px 7px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge-tag .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.badge-tag.is-admin {
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+}
+
+.badge-tag.is-suspended {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+/* ---------- Sayfa başlığı ---------- */
+
+.crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 14px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 550;
+}
+
+.crumb .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.user-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-bottom: 18px;
+}
+
+.user-head div {
+    min-width: 0;
+    margin-right: 6px;
+}
+
+.user-head h1 {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.user-head h1,
+.user-head div span {
+    overflow-wrap: anywhere;
+}
+
+.user-head div span {
+    color: var(--muted);
+}
+
+.avatar-lg {
+    width: 56px;
+    height: 56px;
+    font-size: 19px;
+}
+
+/* ---------- İşlem satırları ---------- */
+
+.actions h2 {
+    padding: 18px 20px 6px;
+}
+
+.actions-note {
+    margin: 0;
+    padding: 0 20px 14px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.actions-note + .action-row {
+    border-top: none;
+}
+
+.action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--line);
+}
+
+.actions h2 + .action-row {
+    border-top: none;
+}
+
+.action-row div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.action-row b,
+.action-row small {
+    display: block;
+}
+
+.action-row b {
+    font-weight: 600;
+}
+
+.action-row small {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.action-row .btn {
+    flex-shrink: 0;
+}
+
+.color-dot {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
+    border-radius: 5px;
+}
+
+/* ---------- Form sayfaları ---------- */
+
+.page-form {
+    display: grid;
+    gap: 18px;
+    max-width: 560px;
+    padding: 24px;
+}
+
+.page-form h1 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+.page-form .panel-note {
+    margin: -12px 0 0;
+}
+
+.page-form .field small {
+    display: inline;
+}
+
+.page-form .field > small {
+    display: block;
+    margin-top: 6px;
+}
+
+.page-form input[type="date"] {
+    width: 190px;
+}
+
+.page-form footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}

@@ -68,6 +68,7 @@ public class ApiExceptionHandler : IExceptionHandler
 
         problem.Status = error.StatusCode;
         problem.Title = error.Message;
+        problem.Detail = error.Detail;
 
         return problem;
     }

@@ -9,10 +9,12 @@ namespace Takvim.Api.Controllers.Admin;
 public class AdminUsersController : AdminControllerBase
 {
     private readonly AdminUserService _users;
+    private readonly AccountService _accounts;
 
-    public AdminUsersController(AdminUserService users)
+    public AdminUsersController(AdminUserService users, AccountService accounts)
     {
         _users = users;
+        _accounts = accounts;
     }
 
     /// <summary>Kullanıcı ve içerik sayılarının özeti.</summary>
@@ -57,6 +59,16 @@ public class AdminUsersController : AdminControllerBase
     public async Task<ActionResult<AdminUserResponse>> SetStatus(
         int id, UserStatusRequest request, CancellationToken ct) =>
         await _users.SetActiveAsync(UserId, id, request.IsActive!.Value, ct);
+
+    /// <summary>
+    /// Parolasını unutan kullanıcı için bir saat geçerli, tek kullanımlık kod
+    /// üretir. Yeni parolayı kullanıcı kendisi belirler.
+    /// </summary>
+    [HttpPost("users/{id:int}/password-reset")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PasswordResetResponse>> CreatePasswordReset(int id) =>
+        await _accounts.CreatePasswordResetAsync(UserId, id);
 
     /// <summary>Hesabı bütün takvim, etkinlik ve kategorileriyle kalıcı olarak siler.</summary>
     [HttpDelete("users/{id:int}")]

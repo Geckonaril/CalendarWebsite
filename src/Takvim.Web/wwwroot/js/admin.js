@@ -1,5 +1,6 @@
 // Yönetici paneli. Sayfalar sunucuda hazırlanır; burada yalnızca onay
-// pencereleri, kendiliğinden gönderilen filtreler ve renk seçici vardır.
+// pencereleri, kendiliğinden gönderilen filtreler, kopyalama düğmesi ve
+// renk seçici vardır.
 
 import { colorPicker, confirm } from "./calendar/ui.js";
 
@@ -33,6 +34,24 @@ for (const form of document.querySelectorAll("form[data-confirm]")) {
 
 for (const select of document.querySelectorAll("[data-auto-submit]")) {
     select.addEventListener("change", () => select.form.requestSubmit());
+}
+
+// ---------- Kopyalama ----------
+
+for (const button of document.querySelectorAll("[data-copy]")) {
+    const input = document.getElementById(button.dataset.copy);
+
+    button.addEventListener("click", async () => {
+        input.select();
+
+        try {
+            await navigator.clipboard.writeText(input.value);
+            button.querySelector("span").textContent = "Kopyalandı";
+        } catch {
+            // Pano yalnızca HTTPS'te ve localhost'ta açıktır; metin seçili kalır
+            button.querySelector("span").textContent = "Ctrl + C ile kopyala";
+        }
+    });
 }
 
 // ---------- Renk seçici ----------

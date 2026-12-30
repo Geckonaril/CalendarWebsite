@@ -121,6 +121,29 @@ public class FailureTests(TestApp app) : IClassFixture<TestApp>, IDisposable
     }
 
     [Fact]
+    public async Task Api_kapaliyken_kaydedilen_formdaki_yazilar_kaybolmaz()
+    {
+        var admin = new Browser(app.Web);
+        await admin.LoginAsync(TestApp.AdminEmail);
+        var form = new Dictionary<string, string>
+        {
+            ["Title"] = "Planlı bakım",
+            ["Message"] = "Bu gece kısa bir kesinti olacak.",
+            ["__RequestVerificationToken"] = await admin.ReadTokenAsync("/Admin/EditAnnouncement")
+        };
+        app.Web.Link.State = LinkState.Refused;
+
+        var page = await admin.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/Admin/EditAnnouncement")
+        {
+            Content = new FormUrlEncodedContent(form)
+        });
+
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.Contains("Sunucuya şu anda ulaşılamıyor", page.Text);
+        Assert.Contains("Bu gece kısa bir kesinti olacak.", page.Text);
+    }
+
+    [Fact]
     public async Task Api_kapaliyken_giris_ekrani_nedenini_yazar()
     {
         var user = await app.NewUserAsync();

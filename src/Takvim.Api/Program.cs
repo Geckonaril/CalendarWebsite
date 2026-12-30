@@ -35,19 +35,26 @@ builder.Services.AddOpenApi(options =>
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 // Uygulama servisleri
+builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<EventSearchService>();
+builder.Services.AddScoped<CalendarExportService>();
 builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<AdminUserService>();
 builder.Services.AddScoped<AnnouncementService>();
 
 // PostgreSQL bağlantısı
 var connectionString =
-    builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Veritabanı bağlantısı bulunamadı.");
+    builder.Configuration.GetConnectionString("DefaultConnection");
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Veritabanı bağlantısı bulunamadı. ConnectionStrings:DefaultConnection " +
+        "ayarını docs/KURULUM.md dosyasındaki gibi girin.");
+}
 
 builder.Services.AddDbContextPool<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -74,13 +81,8 @@ builder.Services
     .AddErrorDescriber<TurkishIdentityErrorDescriber>()
     .AddDefaultTokenProviders();
 
-builder.Services.ConfigureApplicationCookie(options =>
-{
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Lax;
-    options.LoginPath = "/Account/Login";
-    options.AccessDeniedPath = "/Account/AccessDenied";
-});
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+    options.TokenLifespan = PasswordReset.Lifetime);
 
 // JWT (Web uygulaması ve Swagger API'ye Bearer token ile erişir)
 var jwtOptions = builder.Configuration

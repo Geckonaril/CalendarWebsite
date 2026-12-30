@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Takvim.Api.Data;
+using Takvim.Api.Services;
 
 namespace Takvim.Api.Infrastructure;
 
@@ -12,8 +13,8 @@ namespace Takvim.Api.Infrastructure;
 ///
 /// Token saatlerce geçerlidir ve içindeki rol, verildiği ana aittir. Her
 /// istekte hesabın hâlâ var ve açık olduğu denetlenir, roller yenilenir;
-/// böylece yetkisi alınan veya askıya alınan kullanıcının erişimi, token
-/// süresinin dolması beklenmeden kesilir.
+/// böylece yetkisi alınan, askıya alınan veya parolası değişen kullanıcının
+/// eski oturumları, token süresinin dolması beklenmeden kapanır.
 /// </summary>
 public class SessionEvents : JwtBearerEvents
 {
@@ -35,8 +36,11 @@ public class SessionEvents : JwtBearerEvents
     {
         var identity = (ClaimsIdentity)context.Principal!.Identity!;
 
+        var stamp = identity.FindFirst(TokenService.StampClaim)?.Value;
+
         if (!int.TryParse(
-            identity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId))
+                identity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId) ||
+            stamp is null)
         {
             context.Fail("Token'da kullanıcı bilgisi yok.");
             return;
@@ -47,6 +51,7 @@ public class SessionEvents : JwtBearerEvents
             .Select(u => new
             {
                 u.IsActive,
+                u.SecurityStamp,
                 Roles = _db.UserRoles
                     .Where(ur => ur.UserId == u.Id)
                     .Join(_db.Roles, ur => ur.RoleId, r => r.Id, (_, r) => r.Name!)
@@ -65,6 +70,13 @@ public class SessionEvents : JwtBearerEvents
         {
             context.Fail(new SessionRejectedException(
                 "suspended", "Hesabın askıya alındı."));
+            return;
+        }
+
+        if (stamp != TokenService.GetStamp(account.SecurityStamp))
+        {
+            context.Fail(new SessionRejectedException(
+                "password", "Parolan değiştirildiği için oturumun kapatıldı."));
             return;
         }
 

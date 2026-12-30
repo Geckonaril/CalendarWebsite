@@ -50,7 +50,7 @@ async function request(method, path, { query, body, keepalive } = {}) {
 
         throw new ApiError(method === "GET"
             ? "Sunucu zamanında yanıt vermedi."
-            : "Sunucu zamanında yanıt vermedi. Değişiklik kaydedilmiş olabilir, takvimi kontrol et.",
+            : "Sunucu zamanında yanıt vermedi. Değişiklik kaydedilmiş olabilir, kontrol et.",
             { status: 504 });
     }
 

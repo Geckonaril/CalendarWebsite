@@ -9,10 +9,12 @@ namespace Takvim.Api.Controllers;
 public class CalendarsController : ApiControllerBase
 {
     private readonly CalendarService _calendars;
+    private readonly CalendarExportService _export;
 
-    public CalendarsController(CalendarService calendars)
+    public CalendarsController(CalendarService calendars, CalendarExportService export)
     {
         _calendars = calendars;
+        _export = export;
     }
 
     /// <summary>Takvimleri etkinlik sayılarıyla listeler; varsayılan takvim en üsttedir.</summary>
@@ -26,6 +28,21 @@ public class CalendarsController : ApiControllerBase
     public async Task<ActionResult<CalendarResponse>> GetById(
         int id, CancellationToken ct) =>
         await _calendars.GetAsync(UserId, id, ct);
+
+    /// <summary>
+    /// Takvimleri iCalendar (.ics) dosyası olarak indirir. Dosya Google Takvim,
+    /// Outlook ve telefon takvimlerine aktarılabilir.
+    /// </summary>
+    /// <param name="calendarId">Verilmezse bütün takvimler tek dosyada toplanır.</param>
+    /// <param name="ct"></param>
+    [HttpGet("export")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "text/calendar")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Export(int? calendarId, CancellationToken ct)
+    {
+        var file = await _export.ExportAsync(UserId, calendarId, ct);
+        return File(file.Content, "text/calendar; charset=utf-8", file.Name);
+    }
 
     /// <summary>Yeni bir takvim oluşturur.</summary>
     [HttpPost]

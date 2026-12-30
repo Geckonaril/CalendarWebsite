@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Takvim.Api.Contracts;
-using Takvim.Api.Controllers;
 
 namespace Takvim.Tests.Infrastructure;
 
@@ -20,11 +19,14 @@ public class ApiUserClient
 
         Id = login.Id;
         Email = login.Email;
+        Session = login;
     }
 
     public int Id { get; }
 
     public string Email { get; }
+
+    public LoginResponse Session { get; }
 
     // ---------- İstekler ----------
 

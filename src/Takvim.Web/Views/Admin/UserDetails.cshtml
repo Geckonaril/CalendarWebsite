@@ -30,12 +30,31 @@
 </dl>
 <p class="panel-note">Kişisel gizlilik için etkinliklerin içeriği yöneticilere gösterilmez.</p>
 
+@if (TempData["ResetLink"] is string resetLink)
+{
+    <section class="panel reset-link">
+        <h2>Parola sıfırlama bağlantısı</h2>
+        <p>
+            Bağlantıyı yalnızca @Model.Name ile paylaş. Bir saat geçerlidir, bir kez kullanılır ve
+            bu sayfadan ayrılınca bir daha gösterilmez.
+        </p>
+        <div>
+            <input type="text" class="form-control" id="resetLink" value="@resetLink" readonly
+                   aria-label="Parola sıfırlama bağlantısı" />
+            <button type="button" class="btn btn-primary" data-copy="resetLink">
+                <svg class="icon"><use href="#i-copy" /></svg>
+                <span>Kopyala</span>
+            </button>
+        </div>
+    </section>
+}
+
 <section class="panel actions">
     <h2>Hesap işlemleri</h2>
 
     @if (isSelf)
     {
-        <p class="panel-empty">Bu senin hesabın. Sistem yöneticisiz kalmasın diye kendi yetkini ve hesabını buradan değiştiremezsin.</p>
+        <p class="panel-empty">Bu senin hesabın. Sistem yöneticisiz kalmasın diye kendi yetkini ve hesabını buradan değiştiremezsin. Adını ve parolanı <a asp-controller="Account" asp-action="Index" asp-route-id="">Hesabım</a> sayfasından değiştirebilirsin.</p>
     }
     else
     {
@@ -64,6 +83,14 @@
                 <small>@(Model.IsActive ? "Hesap açık." : "Hesap askıda; kullanıcı giriş yapamıyor.")</small>
             </div>
             <button type="submit" class="btn btn-outline">@(Model.IsActive ? "Askıya al" : "Yeniden aç")</button>
+        </form>
+
+        <form class="action-row" asp-action="CreatePasswordReset" asp-route-id="@Model.Id" method="post">
+            <div>
+                <b>Unutulan parola</b>
+                <small>Kullanıcının yeni parolasını kendisinin belirleyeceği bir bağlantı oluşturur.</small>
+            </div>
+            <button type="submit" class="btn btn-outline">Bağlantı oluştur</button>
         </form>
 
         <form class="action-row" asp-action="DeleteUser" asp-route-id="@Model.Id" method="post"

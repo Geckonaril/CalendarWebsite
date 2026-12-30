@@ -55,6 +55,10 @@ public class Browser(WebFactory web)
     public async Task<string> ReadTokenAsync(string page) =>
         TokenField.Match((await OpenAsync(page)).Text).Groups[1].Value;
 
+    /// <summary>Formun kendi adresine gönderildiği sayfalar.</summary>
+    public Task<Page> SubmitAsync(string page, Dictionary<string, string> fields) =>
+        SubmitAsync(page, page, fields);
+
     public Task<Page> LoginAsync(string email, string password = TestApp.Password, string query = "") =>
         SubmitAsync("/Account/Login", "/Account/Login" + query,
             new() { ["Email"] = email, ["Password"] = password });

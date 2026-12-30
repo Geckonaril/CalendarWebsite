@@ -1,0 +1,28 @@
+@model ProfileForm
+
+@{
+    Layout = "_AccountLayout";
+    ViewData["Title"] = "Adını değiştir";
+    ViewData["IsForm"] = true;
+}
+
+<form class="panel page-form" method="post">
+    <h1>@ViewData["Title"]</h1>
+
+    <div asp-validation-summary="ModelOnly" role="alert"></div>
+
+    <div class="field">
+        <label asp-for="Name">Ad soyad</label>
+        <input asp-for="Name" class="form-control" autocomplete="name" />
+        <span asp-validation-for="Name"></span>
+    </div>
+
+    <footer>
+        <a class="btn btn-ghost" asp-action="Index">Vazgeç</a>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+    </footer>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

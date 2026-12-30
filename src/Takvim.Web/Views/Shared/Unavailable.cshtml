@@ -1,0 +1,11 @@
+@{
+    var isAdmin = ViewContext.RouteData.Values["controller"] as string == "Admin";
+
+    Layout = isAdmin ? "_AdminLayout" : "_AccountLayout";
+    ViewData["Title"] = "Sunucuya ulaşılamıyor";
+}
+
+<div class="panel panel-empty">
+    <p>Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar dene.</p>
+    <a class="btn btn-outline" asp-action="Index" asp-route-id="">Tekrar dene</a>
+</div>

@@ -1,0 +1,38 @@
+@using System.Security.Claims
+@model DeleteAccountForm
+
+@{
+    Layout = "_AccountLayout";
+    ViewData["Title"] = "Hesabını sil";
+    ViewData["IsForm"] = true;
+
+    var calendars = (List<CalendarSummary>)ViewData["Calendars"]!;
+}
+
+<form class="panel page-form" method="post">
+    <h1>@ViewData["Title"]</h1>
+    <p class="panel-note">
+        @calendars.Count takvimin, içindeki @calendars.Sum(x => x.EventCount).ToString("N0") etkinlik ve
+        kişisel kategorilerin kalıcı olarak silinecek. Bu işlem geri alınamaz.
+        <a asp-action="Export">Önce takvimlerini indir</a>
+    </p>
+
+    <div asp-validation-summary="ModelOnly" role="alert"></div>
+
+    <input type="email" value="@User.FindFirstValue(ClaimTypes.Email)" autocomplete="username" hidden />
+
+    <div class="field">
+        <label asp-for="Password">Onaylamak için parolanı gir</label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        <span asp-validation-for="Password"></span>
+    </div>
+
+    <footer>
+        <a class="btn btn-ghost" asp-action="Index">Vazgeç</a>
+        <button type="submit" class="btn btn-danger">Kalıcı olarak sil</button>
+    </footer>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
